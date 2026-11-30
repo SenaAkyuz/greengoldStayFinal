@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   INTERNAL_USE_PUBLISH_ALLOWED,
   PERMITTED_SCOPES,
+  blockedReasonText,
   scopesPermitted,
   SENDING_STALE_MS,
   calculationUiStatus,
@@ -271,6 +272,17 @@ describe('yayın kapısı (INTERNAL_USE yazılı izni: Kapsam 1+2)', () => {
     expect(scopesPermitted([3])).toBe(false);
     expect(scopesPermitted(null)).toBe(false);
   });
+  it('kapsamı belirtilmemiş satır toplama giriyorsa (Kapsam 1/2 listesi olsa da) → scope_not_permitted', () => {
+    const withLines = (lines: object[]): CalculatePeriodResult => {
+      const r = calculated(true);
+      return { ...r, calculation: { ...(r as { calculation: object }).calculation, lines } } as never;
+    };
+    const line = (scope: number | null, excluded = false) => ({ scope, excluded, method: 'kg_co2e_per_uom', kg_co2e: 5 });
+    expect(publishGate(withLines([line(1), line(2)]))).toEqual({ allowed: true });
+    expect(publishGate(withLines([line(1), line(null)]))).toEqual({ allowed: false, reason: 'scope_not_permitted' });
+    expect(publishGate(withLines([line(1), line(null, true)]))).toEqual({ allowed: true });
+    expect(publishGateText({ allowed: false, reason: 'scope_not_permitted' })).toMatch(/kapsamı belirtilmemiş/);
+  });
   it('ülke kapısı kapsamdan önce gelir', () => {
     expect(publishGate(calculated(false, [1, 2, 3]))).toEqual({ allowed: false, reason: 'country_unverified' });
   });
@@ -291,6 +303,16 @@ describe('yayın kapısı (INTERNAL_USE yazılı izni: Kapsam 1+2)', () => {
   it('hesap yoksa → not_calculated', () => {
     expect(publishGate(null)).toEqual({ allowed: false, reason: 'not_calculated' });
     expect(publishGate({ status: 'no_data', period: '2026-10' })).toEqual({ allowed: false, reason: 'not_calculated' });
+  });
+});
+
+describe('kilitli kalem gerekçesi kalemin dönem türüne göre', () => {
+  it('günlük / günlük+seçenekli / yıllık / tanınmayan', () => {
+    expect(blockedReasonText('not_monthly', { resolution_kind: 'daily', factor_status: 'available' })).toMatch(/onaylanan günlük kayıtlar ilgili ayın hesabına dahil/);
+    expect(blockedReasonText('not_monthly', { resolution_kind: 'daily', factor_status: 'option_required' })).toMatch(/yakıt türü/);
+    expect(blockedReasonText('not_monthly', { resolution_kind: 'yearly', factor_status: 'available' })).toMatch(/aylık hesaba dahil edilmez/);
+    expect(blockedReasonText('not_monthly', { resolution_kind: null, factor_status: 'unknown' })).toMatch(/dönem türü tanınmadı/);
+    expect(blockedReasonText('option_required')).toMatch(/yakıt\/tür seçimi/);
   });
 });
 

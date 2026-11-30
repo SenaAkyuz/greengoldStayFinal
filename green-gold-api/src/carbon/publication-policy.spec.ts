@@ -5,6 +5,7 @@ import {
   PERMITTED_SCOPES,
   assertPublishable,
   calculatedScopes,
+  hasUnscopedLines,
   publicationBlock,
   scopesPermitted,
 } from './publication-policy';
@@ -24,6 +25,39 @@ const connectHub = (
 });
 
 describe('publication-policy — misafir fiyatına yayın kapısı', () => {
+  it('kapsamı belirtilmemiş satır toplama giriyorsa Kapsam 1/2 listesi olsa da yayınlanmaz', () => {
+    const line = (
+      scope: number | null,
+      extra: Record<string, unknown> = {},
+    ) => ({
+      scope,
+      excluded: false,
+      method: 'kg_co2e_per_uom',
+      kg_co2e: 10,
+      ...extra,
+    });
+    const withLines = (lines: unknown[]) => {
+      const row = connectHub([1, 2]);
+      (row.form_data as Record<string, unknown>).calculation = { lines };
+      return row;
+    };
+    expect(publicationBlock(withLines([line(1), line(2)]))).toBeNull();
+    expect(publicationBlock(withLines([line(1), line(null)]))).toBe(
+      'carbon_measurement_scope_not_permitted',
+    );
+    // Envanter dışı satır sayılmaz.
+    expect(
+      publicationBlock(withLines([line(1), line(null, { excluded: true })])),
+    ).toBeNull();
+    // Satır listesi olmayan eski kayıt: kapsam toplamına bakılır.
+    expect(
+      hasUnscopedLines({ calculation: { scope_totals_kg: { unscoped: 4 } } }),
+    ).toBe(true);
+    expect(
+      hasUnscopedLines({ calculation: { scope_totals_kg: { unscoped: 0 } } }),
+    ).toBe(false);
+  });
+
   it('yazılı izin (2026-11-27) açık; yalnız Kapsam 1 ve 2, WTT/faktör/nötrlük yok', () => {
     expect(INTERNAL_USE_PUBLISH_ALLOWED).toBe(true);
     expect([...PERMITTED_SCOPES]).toEqual([1, 2]);

@@ -404,6 +404,48 @@ describe('ConnectHubService', () => {
     expect(hub.written).toHaveLength(0);
   });
 
+  it('panelde kilitli kalem (seçenekli) API tarafında da reddedilir; faktörsüz kalemde giriş açık; paket okunamazsa gönderim açık', async () => {
+    const { service, hub, fake } = setup();
+    hub.mutatePackage = (pkg) => {
+      pkg.items
+        .find((i) => i.id === ITEM_DIESEL)!
+        .mappings.push({
+          unit_ids: [UNIT],
+          year: 2026,
+          option_value: 'diesel',
+          uom_id: UOM_L,
+          factor_id: 'diesel',
+          error: null,
+          warnings: [],
+        });
+    };
+    await expect(
+      service.submitPeriod('hotel-A', 'u', PERIOD, {
+        lines: [{ item_id: ITEM_DIESEL, quantity: 3, uom: 'L' }],
+      }),
+    ).rejects.toMatchObject({
+      response: { code: 'carbon_item_not_writable', reason: 'option_required' },
+    });
+    hub.mutatePackage = (pkg) => {
+      pkg.items = pkg.items.filter((i) => i.id !== ITEM_DIESEL);
+    };
+    expect(hub.written).toHaveLength(0);
+    expect(fake.dataset.carbon_activity_records ?? []).toHaveLength(0);
+
+    // Faktörü olmayan kalem: tüketim gönderimi açık (hesap ayrıca durur).
+    const open = await service.submitPeriod('hotel-A', 'u', PERIOD, {
+      lines: [{ item_id: ITEM_DIESEL, quantity: 3, uom: 'L' }],
+    });
+    expect(open.accepted).toBe(1);
+
+    hub.getFactorPackage = () =>
+      Promise.reject(new ConnectHubError('unavailable', 'kapalı'));
+    const res = await service.submitPeriod('hotel-A', 'u', PERIOD, {
+      lines: [{ item_id: ITEM_DIESEL, quantity: 3, uom: 'L' }],
+    });
+    expect(res.accepted).toBe(1);
+  });
+
   it('bağlantı koparsa satır outcome_unknown olur; tekrar göndermek aynı kaydı yazar', async () => {
     const { service, hub, fake } = setup();
     hub.writeFailure = new ConnectHubError('outcome_unknown', 'timeout');
@@ -919,7 +961,7 @@ describe('ConnectHubService · başlık zenginleştirme (B)', () => {
     });
   });
 
-  it('pakette olmayan aylık başlık → no_factor', async () => {
+  it('pakette olmayan aylık başlık → not_available; tüketim girişi açık', async () => {
     const { service, hub } = setup();
     hub.mutatePackage = (pkg) => {
       pkg.items = pkg.items.filter((i) => i.id !== ITEM_DIESEL);
@@ -929,8 +971,8 @@ describe('ConnectHubService · başlık zenginleştirme (B)', () => {
     )!;
     expect(diesel).toMatchObject({
       factor_status: 'not_available',
-      blocked_reason: 'no_factor',
-      writable: false,
+      blocked_reason: null,
+      writable: true,
     });
   });
 

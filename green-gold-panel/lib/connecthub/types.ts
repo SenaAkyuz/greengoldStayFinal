@@ -320,7 +320,7 @@ export interface CalculationPricing {
   internal_use?: boolean;
 }
 
-export type IgnoredRecord = { item: string; period: string; reason: string };
+export type IgnoredRecord = { item: string; item_name?: string | null; period: string; reason: string };
 
 /** POST …/connecthub/periods/:period/calculate */
 export type CalculatePeriodResult =

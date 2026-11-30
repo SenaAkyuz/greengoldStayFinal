@@ -73,6 +73,33 @@ export function calculatedScopes(
   return scopes as number[];
 }
 
+/**
+ * Hesapta kapsamı belirtilmemiş (faktör paketinde `scope: null`) ve toplama
+ * giren satır var mı? `scopes_calculated` bu satırları içermez; kapı ayrıca
+ * bakar (fail closed). Eski kayıtlarda satır listesi yoksa kapsam toplamına
+ * (`scope_totals_kg.unscoped`) bakılır.
+ */
+export function hasUnscopedLines(
+  form: Record<string, unknown> | null,
+): boolean {
+  const calculation = obj(form?.calculation);
+  const lines = calculation?.lines;
+  if (Array.isArray(lines)) {
+    return lines.some((raw) => {
+      const line = obj(raw);
+      return (
+        !!line &&
+        line.excluded !== true &&
+        line.method !== null &&
+        line.method !== undefined &&
+        !(typeof line.scope === 'number' && Number.isInteger(line.scope))
+      );
+    });
+  }
+  const unscoped = obj(calculation?.scope_totals_kg)?.unscoped;
+  return typeof unscoped === 'number' && unscoped > 0;
+}
+
 /** Kapsam listesi izin içinde mi? Boş liste (hiç hesaplanan kapsam yok) izin dışıdır. */
 export function scopesPermitted(
   scopes: readonly number[] | null,
@@ -100,7 +127,7 @@ export function publicationBlock(
     pricing?.internal_use === true;
   if (!internalUse) return null;
   if (!internalUseAllowed) return 'carbon_measurement_internal_use';
-  if (!scopesPermitted(calculatedScopes(form))) {
+  if (!scopesPermitted(calculatedScopes(form)) || hasUnscopedLines(form)) {
     return 'carbon_measurement_scope_not_permitted';
   }
   return null;

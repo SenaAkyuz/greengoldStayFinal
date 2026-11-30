@@ -147,7 +147,7 @@ export type CalculatePeriodResult =
       calculation: CalculationResult;
       country_check: CountryCheck;
       pricing: Record<string, unknown>;
-      ignored_records: { item: string; period: string; reason: string }[];
+      ignored_records: IgnoredRecord[];
     }
   | {
       status: 'calculated';
@@ -157,8 +157,16 @@ export type CalculatePeriodResult =
       calculation: CalculationResult;
       country_check: CountryCheck;
       pricing: Record<string, unknown>;
-      ignored_records: { item: string; period: string; reason: string }[];
+      ignored_records: IgnoredRecord[];
     };
+
+export interface IgnoredRecord {
+  item: string;
+  /** Başlık adı (faktör paketinden; bulunamazsa null). */
+  item_name?: string | null;
+  period: string;
+  reason: string;
+}
 
 const RECORD_COLUMNS =
   'id, item_id, item_code, item_name, period, quantity, uom, note, status, provider_status, provider_record_id, error_code, error_message, warnings, sent_at';
@@ -191,6 +199,28 @@ export function externalIdFor(
 
 function isMonthlyResolution(resolution: string): boolean {
   return resolutionKind(resolution) === 'monthly';
+}
+
+export type ItemEntryBlock = 'not_monthly' | 'option_required' | 'excluded';
+
+/**
+ * Bir başlığa panelden aylık kayıt yazılabilir mi? Kalem listesi (`writable`)
+ * ve gönderim doğrulaması AYNI kararı kullanır.
+ *
+ * Tüketim gönderimi ile emisyon hesabı ayrı işlemlerdir: faktörü henüz olmayan
+ * (`not_available`, `factor_unavailable`) ya da paketi okunamayan ('unknown')
+ * kalemde giriş AÇIK kalır; faktör yoksa hesap kendi kontrolüyle durur ve
+ * tahmini değer kullanılmaz. Yalnız kaydın kendisi doğru taşınamıyorsa
+ * (seçenek gerekli) ya da kalem envanter dışıysa giriş kapalıdır.
+ */
+export function itemEntryBlock(
+  kind: ReturnType<typeof resolutionKind>,
+  factor: ItemFactorStatus | 'unknown',
+): ItemEntryBlock | null {
+  if (kind !== 'monthly') return 'not_monthly';
+  if (factor === 'option_required') return 'option_required';
+  if (factor === 'excluded') return 'excluded';
+  return null;
 }
 
 const PROFILE_COLUMNS =
@@ -273,7 +303,8 @@ export class ConnectHubService {
    *                    not_available | unknown (okuma anahtarı/paket yok)
    *   writable         panelden aylık veri girilebilir mi
    *   blocked_reason   writable=false ise gerekçe KODU (metin panelde):
-   *                    not_monthly | option_required | excluded | no_factor
+   *                    not_monthly | option_required | excluded
+   *                    (faktörü olmayan kalemde giriş açıktır; hesap durur)
    * Faktör paketi okunamazsa uç HATA VERMEZ; factor_status 'unknown' olur.
    */
   async listItems(hotelId: string, year = new Date().getUTCFullYear()) {
@@ -292,16 +323,7 @@ export class ConnectHubService {
         : null;
       const factor: ItemFactorStatus | 'unknown' =
         pkgItems === null ? 'unknown' : (detail?.status ?? 'not_available');
-      const blocked_reason =
-        kind !== 'monthly'
-          ? ('not_monthly' as const)
-          : factor === 'option_required'
-            ? ('option_required' as const)
-            : factor === 'excluded'
-              ? ('excluded' as const)
-              : factor === 'not_available'
-                ? ('no_factor' as const)
-                : null;
+      const blocked_reason = itemEntryBlock(kind, factor);
       return {
         id: item.id,
         code: item.code,
@@ -680,6 +702,29 @@ export class ConnectHubService {
       });
     }
 
+    // Panelde kilitli kalemler API'de de reddedilir (aynı karar: itemEntryBlock).
+    // Faktör paketi okunamazsa ('unknown') panel de girişe izin verir.
+    const year = Number(period.slice(0, 4));
+    const pkgItems = await this.packageItemsForYear(hotelId, year);
+    for (const line of dto.lines) {
+      const item = byId.get(line.item_id) as ConnectHubItem;
+      const pkgItem = pkgItems?.get(item.id) ?? null;
+      const factor: ItemFactorStatus | 'unknown' =
+        pkgItems === null
+          ? 'unknown'
+          : pkgItem
+            ? itemFactorDetail(pkgItem, link.unit_id, year).status
+            : 'not_available';
+      const block = itemEntryBlock(resolutionKind(item.resolution), factor);
+      if (block) {
+        throw new BadRequestException({
+          code: 'carbon_item_not_writable',
+          reason: block,
+          message: `"${item.name}" bu dönem için panelden girilemez (${block}).`,
+        });
+      }
+    }
+
     if (dto.occupied_room_nights !== undefined) {
       await this.upsertPeriod(
         hotelId,
@@ -804,7 +849,7 @@ export class ConnectHubService {
       this.client.readApprovedRecords(apiKey, { unit: link.unit_id }),
     );
     const approved: ApprovedRecord[] = [];
-    const ignored: { item: string; period: string; reason: string }[] = [];
+    const ignored: IgnoredRecord[] = [];
     for (const record of all) {
       if (record.unit !== link.unit_id) continue;
       if (belongsToMonth(record.period, period)) approved.push(record);
@@ -884,6 +929,8 @@ export class ConnectHubService {
         'Faktör paketi beklenmedik biçimde 304 döndü.',
       );
     }
+    const itemNames = new Map(fetched.pkg.items.map((i) => [i.id, i.name]));
+    for (const row of ignored) row.item_name = itemNames.get(row.item) ?? null;
     const calculation = calculateFromFactorPackage(
       fetched.pkg,
       link.unit_id,
@@ -1311,11 +1358,7 @@ export class ConnectHubService {
       country_check: form.country_check as CountryCheck,
       pricing: form.pricing as Record<string, unknown>,
       ignored_records: Array.isArray(form.ignored_records)
-        ? (form.ignored_records as {
-            item: string;
-            period: string;
-            reason: string;
-          }[])
+        ? (form.ignored_records as IgnoredRecord[])
         : [],
       publication_block: publicationBlock(row),
       changes,

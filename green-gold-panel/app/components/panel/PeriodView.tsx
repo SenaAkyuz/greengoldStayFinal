@@ -93,7 +93,7 @@ function steps(
     ...new Set(
       (providerRecords ?? [])
         .map((r) => items?.find((i) => i.id === r.item_id))
-        .filter((i): i is ConnectHubItem => !!i && i.factor_status === 'factor_unavailable')
+        .filter((i): i is ConnectHubItem => !!i && (i.factor_status === 'factor_unavailable' || i.factor_status === 'not_available'))
         .map((i) => i.name),
     ),
   ];

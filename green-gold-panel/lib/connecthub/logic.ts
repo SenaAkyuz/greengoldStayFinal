@@ -22,6 +22,7 @@
 import type {
   ActivityRecord,
   CalculatePeriodResult,
+  CalculationResult,
   ConnectHubItem,
   ConnectHubStatus,
   ItemBlockedReason,
@@ -135,8 +136,36 @@ export function factorPendingNote(reason: string | null | undefined): string {
   return `${providerFactorReasonText(reason)} Kaydı yine de gönderebilirsiniz; ölçüm ortağının envanterinde yer alır.`;
 }
 
-export function blockedReasonText(reason: ItemBlockedReason): string {
+/**
+ * Kilitli kalemin gerekçesi. `not_monthly` için metin kalemin gerçek dönem
+ * türüne göre seçilir (günlük kayıtlar ölçüm ortağında onaylanınca aylık
+ * hesaba girer; yıllık kayıtlar aylık hesaba girmez).
+ */
+export function blockedReasonText(
+  reason: ItemBlockedReason,
+  item?: Pick<ConnectHubItem, 'resolution_kind' | 'factor_status'>,
+): string {
+  if (reason === 'not_monthly' && item) {
+    if (item.resolution_kind === 'daily' && item.factor_status === 'option_required') return BLOCKED_TEXT.not_monthly;
+    if (item.resolution_kind === 'daily') {
+      return 'Bu kalem aylık değil; günlük kayıtla girilir ve bu ekrandan girilemez. Ölçüm ortağında onaylanan günlük kayıtlar ilgili ayın hesabına dahil edilir.';
+    }
+    if (item.resolution_kind === 'yearly') {
+      return 'Bu kalem aylık değil; yıllık kayıtla girilir ve bu ekrandan girilemez. Yıllık kayıtlar aylık hesaba dahil edilmez.';
+    }
+    if (item.resolution_kind === null) {
+      return 'Bu kalemin dönem türü tanınmadı; bu ekrandan girilemez.';
+    }
+  }
   return BLOCKED_TEXT[reason];
+}
+
+/**
+ * Hesapta kapsamı belirtilmemiş ve toplama giren satır var mı?
+ * (`scopes_calculated` bu satırları içermez; API'deki `hasUnscopedLines` eşi.)
+ */
+export function hasUnscopedLines(calc: Pick<CalculationResult, 'lines'> | null | undefined): boolean {
+  return !!calc?.lines?.some((l) => !l.excluded && l.method !== null && !Number.isInteger(l.scope));
 }
 
 /** Formda veri girilebilir kalemler (sıra korunur). */
@@ -469,7 +498,7 @@ export function publishGate(result: CalculatePeriodResult | null): PublishGate {
   }
   if (!result.country_check.publishable) return { allowed: false, reason: 'country_unverified' };
   if (!INTERNAL_USE_PUBLISH_ALLOWED) return { allowed: false, reason: 'internal_use' };
-  if (!scopesPermitted(result.calculation.coverage?.scopes_calculated)) {
+  if (!scopesPermitted(result.calculation.coverage?.scopes_calculated) || hasUnscopedLines(result.calculation)) {
     return { allowed: false, reason: 'scope_not_permitted' };
   }
   return { allowed: true };
@@ -482,7 +511,7 @@ const GATE_TEXT: Record<Exclude<PublishGate, { allowed: true }>['reason'], strin
   internal_use:
     'Ölçüm ortağının faktör kullanım izni olmadan hesaplanan değer misafir ekranına alınmaz. Misafir ekranı mevcut tahmini katkıyı göstermeye devam eder.',
   scope_not_permitted:
-    'Bu hesap Kapsam 1 ve 2 dışında (ör. Kapsam 3) satır içeriyor. Ölçüm ortağının kullanım izni yalnız Kapsam 1 ve 2 için geçerli; sonuç misafir ekranına alınamaz.',
+    'Bu hesap Kapsam 1 ve 2 dışında (ör. Kapsam 3) ya da kapsamı belirtilmemiş satır içeriyor. Ölçüm ortağının kullanım izni yalnız Kapsam 1 ve 2 için geçerli; sonuç misafir ekranına alınamaz.',
 };
 
 export function publishGateText(gate: PublishGate): string | null {

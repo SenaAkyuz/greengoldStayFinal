@@ -177,7 +177,7 @@ export function PeriodEntryForm({
                             <StatusPill tone="neutral" dot={false}>{item.scope ? `Kapsam ${item.scope}` : 'Kapsam bilinmiyor'}</StatusPill>
                             {item.resolution_kind && <StatusPill tone="neutral" dot={false}>{RESOLUTION_TEXT[item.resolution_kind]}</StatusPill>}
                             {item.factor_status === 'unknown' && <StatusPill tone="pending" dot={false}>Faktör sonra kontrol edilir</StatusPill>}
-                            {item.factor_status === 'factor_unavailable' && <StatusPill tone="warning" dot={false}>Faktör bekleniyor</StatusPill>}
+                            {(item.factor_status === 'factor_unavailable' || item.factor_status === 'not_available') && <StatusPill tone="warning" dot={false}>Faktör bekleniyor</StatusPill>}
                             {recView && <StatusPill tone={recView.tone}>{recView.label}</StatusPill>}
                             {approvedElsewhere.length > 0 && (
                               <StatusPill tone="success" dot={false}>
@@ -187,7 +187,7 @@ export function PeriodEntryForm({
                           </div>
                         </div>
                         {!item.writable ? (
-                          <p className={styles.disabledNote}>{item.blocked_reason ? blockedReasonText(item.blocked_reason) : 'Bu kalem girilemez.'}</p>
+                          <p className={styles.disabledNote}>{item.blocked_reason ? blockedReasonText(item.blocked_reason, item) : 'Bu kalem girilemez.'}</p>
                         ) : (
                           <div className={styles.entryCol}>
                             <Field id={qId} label={`${item.name} miktarı`} hint={approvedElsewhere.length === 1 ? 'Ölçüm ortağındaki onaylı değer · değiştirmezseniz gönderilmez' : 'Faturadaki aylık toplam'} error={issues.get(item.id)} optionalLabel className={styles.srLabel}>
@@ -216,7 +216,7 @@ export function PeriodEntryForm({
                               onChange={set(item.id, 'note')}
                               className={styles.noteInput}
                             />
-                            {item.factor_status === 'factor_unavailable' && (
+                            {(item.factor_status === 'factor_unavailable' || item.factor_status === 'not_available') && (
                               <p className={styles.disabledNote}>{factorPendingNote(item.factor_reason)}</p>
                             )}
                           </div>

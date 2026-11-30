@@ -297,7 +297,7 @@ export function explainResult(result: CalculatePeriodResult, periodLabel: string
         allocation: allocationModel(result.pricing, periodLabel, occupied),
         countryMessages: result.country_check.messages,
         warnings: result.pricing.warnings,
-        ignored: result.ignored_records.map((r) => `${r.item} (${r.period}): ${r.reason}`),
+        ignored: result.ignored_records.map((r) => `${r.item_name || r.item} (${r.period}): ${r.reason}`),
         inventory: `${calc.inventory.name} (${calc.inventory.year})`,
         measurementId: result.status === 'calculated' ? result.measurement_id : undefined,
         duplicate: result.status === 'calculated' ? result.duplicate : undefined,
