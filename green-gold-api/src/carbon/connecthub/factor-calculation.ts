@@ -489,7 +489,7 @@ export function calculateFromFactorPackage(
     if (itemRequiresOption(item)) {
       block(
         'OPTION_REQUIRED',
-        'Başlık seçenek (ör. yakıt türü) gerektiriyor; ConnectHub kayıtları seçenek taşımadığı için doğru faktör seçilemez. Tahmini/varsayılan faktör kullanılmaz.',
+        'Başlık seçenek (ör. yakıt türü) gerektiriyor; ConnectHub kayıtları seçenek taşımadığı için doğru faktör seçilemez. Varsayılan faktör kullanılmaz.',
       );
       continue;
     }
@@ -520,7 +520,7 @@ export function calculateFromFactorPackage(
     if (mapping.error) {
       block(
         'FACTOR_NOT_AVAILABLE',
-        `Faktör verilemiyor (${mapping.error.code}: ${mapping.error.reason}). Tahmini değer kullanılmaz.`,
+        `Faktör verilemiyor (${mapping.error.code}: ${mapping.error.reason}). Varsayılan değer kullanılmaz.`,
         mapping.error.reason || null,
       );
       continue;

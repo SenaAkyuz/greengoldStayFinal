@@ -30,7 +30,7 @@ export function renderCarbonDocument(report: CarbonReport) {
 ${r.factors.map(f => `<p class="sources">${escape(f.source)} · ${escape(f.value)} ${escape(f.unit)} · Faktör yılı ${escape(f.year)}<br><a href="${escape(f.url)}">${escape(f.url)}</a></p>`).join('')}
 ${i.mode === 'consumption' ? '<p class="sources">Türkiye elektrik faktörleri 2023; yakıt faktörleri 2025 UK verisinden vekil değerlerdir. Rapor dönemiyle birebir eşleşmeyebilir. Bu sürüm market-based elektrik, özel alan tüketim ayrıştırması ve tam HCMI envanteri sağlamaz.</p>' : ''}
 <p class="sources">Dağıtım yaklaşımı: HCMI v1.2, §6.3 ve §7.1. Bu belge HCMI / ISO uygunluk sertifikası değildir.</p>
-<h2>Katkı hesabı</h2><table>${row('Ton başına temsili fiyat', `${r.price_per_tonne} ${r.currency}`)}${row('Oda-gece başına katkı', `${r.amount_per_night.toFixed(2)} ${r.currency}`)}</table>
+<h2>Katkı hesabı</h2><table>${row('Ton başına fiyat', `${r.price_per_tonne} ${r.currency}`)}${row('Oda-gece başına katkı', `${r.amount_per_night.toFixed(2)} ${r.currency}`)}</table>
 <p class="notice">Bu belge, otelin beyan ettiği verilerle üretilen hesaplama kaydıdır. Karbon kredisi alımı veya itfasını belgelemez; dengeleme sertifikası değildir. Katkı hesabında kullanılan ton fiyatı temsili olup piyasa kotasyonu değildir.</p><p class="foot">GreenGold Stay · Belge düzenlendikten sonraki hesap değişiklikleri bu kaydı değiştirmez.</p>
 </main></body></html>`;
 }

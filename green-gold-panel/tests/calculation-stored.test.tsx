@@ -67,7 +67,7 @@ describe('kaydedilmiş ölçüm ↔ önizleme', () => {
     );
     expect(html).toContain('Kaydedilmiş ölçüm');
     expect(html).toContain('Kaydedilmiş hesap');
-    expect(html).toContain('Gece başı tahmini katkı');
+    expect(html).toContain('Gece başı katkı');
     expect(html).toContain('>Yeniden hesapla<');
     expect(html).not.toContain('Yalnız önizleme');
     // Yayın düğmesi bugün pasif (INTERNAL_USE).

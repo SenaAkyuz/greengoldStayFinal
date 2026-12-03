@@ -45,9 +45,9 @@ export function pricingSourceLabel(provider: string | undefined | null): string 
     case 'threepmetrics':
       return 'Ölçüm ortağının onaylı verisi (3P Metrics)';
     case 'hotel-input-demo':
-      return 'Otelin girdiği tüketim verisiyle tahmin';
+      return 'Otelin girdiği tüketim verisi';
     case 'greenview-demo':
-      return 'Bölgesel ortalama (temsili)';
+      return 'Bölgesel ortalama';
     default:
       return 'Henüz seçilmedi';
   }
@@ -138,7 +138,7 @@ export function OverviewView({
           { key: 'sel', label: 'Katkı seçimi (oturum)', value: s ? formatNumber(s.selections) : null },
           {
             key: 'co2',
-            label: 'Seçilen konaklamaların tahmini emisyonu',
+            label: 'Seçilen konaklamaların emisyonu',
             value: report ? formatNumber(report.carbon.estimated_co2_kg) : null,
             unit: 'kg CO₂e',
           },
@@ -211,10 +211,10 @@ export function OverviewView({
               </div>
               <div className={styles.highlight}>
                 <div>
-                  <p className={styles.muted}>Seçilen konaklamaların tahmini emisyonu</p>
+                  <p className={styles.muted}>Seçilen konaklamaların emisyonu</p>
                   <p className={styles.big}>{formatNumber(report.carbon.estimated_co2_kg) ?? '—'}<span>kg CO₂e</span></p>
                   <p className={`${styles.small} ${styles.gapTopSm}`}>
-                    {formatNumber(report.carbon.total_selected_nights) ?? '—'} oda-gece × {fmtMax(report.carbon.co2_per_night_kg) ?? '—'} kg CO₂e/oda-gece. Tahmindir; doğrulanmış bir emisyon beyanı değildir.
+                    {formatNumber(report.carbon.total_selected_nights) ?? '—'} oda-gece × {fmtMax(report.carbon.co2_per_night_kg) ?? '—'} kg CO₂e/oda-gece.
                   </p>
                 </div>
                 <Link className={styles.textLink} href={links.carbon}>Hesap yöntemi <IconArrow /></Link>
@@ -236,8 +236,8 @@ export function OverviewView({
             />
             <dl className={styles.facts}>
               <div><dt>Gecelik gönüllü katkı</dt><dd>{new Intl.NumberFormat('tr-TR', { style: 'currency', currency: hotel.currency || 'EUR', maximumFractionDigits: 4 }).format(hotel.amount_per_night)}</dd></div>
-              <div><dt>Tahmini emisyon / oda-gece</dt><dd>{hotel.estimated_co2_per_night_kg > 0 ? `${fmtMax(hotel.estimated_co2_per_night_kg)} kg CO₂e` : '—'}</dd></div>
-              <div><dt>Tahminin kaynağı</dt><dd>{pricingSourceLabel(hotel.carbon_pricing?.provider)}</dd></div>
+              <div><dt>Emisyon / oda-gece</dt><dd>{hotel.estimated_co2_per_night_kg > 0 ? `${fmtMax(hotel.estimated_co2_per_night_kg)} kg CO₂e` : '—'}</dd></div>
+              <div><dt>Değerin kaynağı</dt><dd>{pricingSourceLabel(hotel.carbon_pricing?.provider)}</dd></div>
               <div>
                 <dt>Widget durumu</dt>
                 <dd><StatusPill tone={hotel.status === 'active' ? 'success' : 'neutral'}>{hotel.status === 'active' ? 'Yayında' : 'Kapalı'}</StatusPill></dd>

@@ -52,7 +52,7 @@ export default function DemoPage() {
           </h1>
           <p className="mt-4 text-sm leading-relaxed text-[var(--ds-color-text-muted)] sm:text-base">
             GreenGold Stay misafir ekranı, otelin rezervasyon adımına yerleşir:
-            misafir konaklamasının tahmini karbon ayak izini görür ve dilerse gönüllü
+            misafir konaklamasının karbon ayak izini görür ve dilerse gönüllü
             katkı seçeneğini tercih eder. Aşağıdaki önizleme canlıdır; değerler temsilidir.
           </p>
           <p className="mt-3 inline-flex items-center gap-2 rounded-full border border-[var(--ds-color-border)] bg-white px-3.5 py-1.5 text-xs font-medium text-[var(--ds-color-text-muted)]">
@@ -76,7 +76,6 @@ export default function DemoPage() {
               'Bu bir önizlemedir.',
               'Etkileşimler raporlara yansımaz.',
               'Ödeme alınmaz.',
-              'Karbon değerleri tahminidir.',
               'Doğrulanmış karbon dengelemesi değildir.',
             ].map((line) => (
               <li key={line} className="flex items-start gap-2">
@@ -133,8 +132,8 @@ export default function DemoPage() {
           <ol className="mt-6 grid gap-4 sm:grid-cols-3">
             {[
               {
-                t: 'Misafir tahmini etkiyi görür',
-                d: 'Konaklamanın tahmini karbon etkisi, checkout akışının içinde gösterilir.',
+                t: 'Misafir karbon etkisini görür',
+                d: 'Konaklamanın karbon etkisi, checkout akışının içinde gösterilir.',
               },
               {
                 t: 'İsterse katkı adımını seçer',
@@ -173,7 +172,7 @@ export default function DemoPage() {
               Otel panelini görmek ister misiniz?
             </div>
             <p className="mt-1 text-sm text-neutral-500">
-              Etkileşim, dönüşüm ve tahmini karbon özetini demo hesabıyla
+              Etkileşim, dönüşüm ve karbon özetini demo hesabıyla
               inceleyin.
             </p>
           </div>

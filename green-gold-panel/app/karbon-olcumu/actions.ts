@@ -193,5 +193,5 @@ export async function publishMeasurementAction(
     return { status: 'error', message: userMessage({ code: act.code ?? null, status: null, error: act.error }) };
   }
   refresh(period);
-  return { status: 'success', message: 'Ölçüm misafir ekranına alındı. Yeni tahmini katkı tutarı widget’ta kullanılıyor.' };
+  return { status: 'success', message: 'Ölçüm misafir ekranına alındı. Yeni katkı tutarı widget’ta kullanılıyor.' };
 }

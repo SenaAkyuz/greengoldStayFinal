@@ -35,7 +35,7 @@ export default async function SettingsPage() {
           size="compact"
           eyebrow="Otel yapılandırması"
           title="Ayarlar"
-          description={<>Otel bilgileri, karbon tahmini ve oda-gece başına katkı hesabı</>}
+          description={<>Otel bilgileri, karbon değeri ve oda-gece başına katkı hesabı</>}
         />
 
         {hotelRes.error && (

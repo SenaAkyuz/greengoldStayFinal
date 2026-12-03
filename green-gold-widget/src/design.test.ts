@@ -76,14 +76,15 @@ describe('K4 — otel rengi ve okunabilirlik', () => {
 });
 
 describe('K3 — tahmini ayak izi seçimden önce', () => {
-  it('izin verilen veriyle seçimden ÖNCE gösterilir: oda × gece × katsayı, "Tahmini" rozeti, not', async () => {
+  it('izin verilen veriyle seçimden ÖNCE gösterilir: oda × gece × katsayı; "tahmini" ifadesi yok', async () => {
     const root = await mount(CONFIG, { 'data-rooms': '1' });
     const fp = root.querySelector('.footprint');
     expect(fp).toBeTruthy();
-    expect(fp!.textContent).toContain('Tahmini ayak iziniz');
-    expect(fp!.querySelector('.big')!.textContent).toContain('24'); // 2 gece × 12 kg
-    expect(fp!.querySelector('.badge')!.textContent).toBe('Tahmini');
-    expect(root.querySelector('.footprint-note')!.textContent).toMatch(/tahminidir/);
+    expect(fp!.textContent).toContain('Karbon ayak iziniz');
+    expect(fp!.querySelector('.big')!.textContent).toBe('24'); // 2 gece × 12 kg
+    expect(fp!.querySelector('.badge')).toBeNull();
+    expect(root.querySelector('.footprint-note')).toBeNull();
+    expect((root.querySelector('.card')!.textContent ?? '').toLowerCase()).not.toMatch(/tahmin|≈/);
     // Seçim yapılmadan hiçbir seçim/katkı event'i gitmez.
     expect(events).toEqual(['widget_goruntulendi']);
   });
@@ -128,7 +129,8 @@ describe('Referans kart düzeni', () => {
   it('EN metinleri; dengeleme/offset iddiası yok', async () => {
     const root = await mount(CONFIG, { 'data-lang': 'en' });
     const text = root.querySelector('.card')!.textContent ?? '';
-    expect(text).toContain('Your estimated footprint');
+    expect(text).toContain('Your carbon footprint');
+    expect(text.toLowerCase()).not.toMatch(/estimat|≈/);
     expect(text).toContain('Your stay');
     expect(text.toLowerCase()).not.toMatch(/offset/);
     document.body.innerHTML = '';

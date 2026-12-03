@@ -31,7 +31,7 @@ const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL;
 export const metadata: Metadata = {
   metadataBase: SITE_URL && /^https?:\/\//.test(SITE_URL) ? new URL(SITE_URL) : undefined,
   title: "GreenGold Stay",
-  description: "Oteller için tahmini karbon ayak izi ve gönüllü katkı",
+  description: "Oteller için karbon ayak izi ve gönüllü katkı",
 };
 
 // viewport-fit=cover → iPhone çentik/safe-area env() değerleri aktifleşir.

@@ -204,9 +204,8 @@ export function Widget({
                 {t.footprintLabel}
               </span>
               <span class="co2-value">
-                <b class="big">≈ {fmtNum(co2Total, co2Total < 10 ? 2 : 1)}</b>
+                <b class="big">{fmtNum(co2Total, co2Total < 10 ? 2 : 1)}</b>
                 <span class="unit">kg CO₂e</span>
-                {config.is_estimated && <span class="badge">{t.estimatedBadge}</span>}
               </span>
             </div>
           )}
@@ -259,14 +258,10 @@ export function Widget({
         )}
 
         <div class="notes">
-          {showFootprint && config.is_estimated && <p class="footprint-note">{t.co2Note}</p>}
           {config.carbon_pricing_demo && (
             <p class="co2-note">
               {t.sourceNote(config.carbon_estimate_source, measured, rooms)}
             </p>
-          )}
-          {config.carbon_pricing_demo && measured && (
-            <p class="co2-note measured-note">{t.measuredNote}</p>
           )}
           {showImpact && impact && (
             <p class="impact">
@@ -276,7 +271,6 @@ export function Widget({
                   fmtNum(impact.tree_equivalent),
                 )}
               </span>
-              <span class="badge">{t.estimatedBadge}</span>
             </p>
           )}
         </div>
