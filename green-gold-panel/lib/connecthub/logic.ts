@@ -57,7 +57,7 @@ export const INTERNAL_USE_PUBLISH_ALLOWED = true;
  * koşulları (widget metniyle aynı içerik — green-gold-widget/src/i18n.ts).
  */
 export const GUEST_DISCLOSURE =
-  'Misafir yalnız tahmini karbon etkisini (kg CO₂e) ve gönüllü katkı tutarını görür; emisyon faktörleri gösterilmez. Widget notu: "Ölçülen enerji tüketimine dayalı tahmin (Kapsam 1 ve 2) · Doğrulanmış bir emisyon beyanı değildir." Widget ayrıca karbon nötrlüğü garanti etmediğini söyler.';
+  'Misafir yalnız karbon etkisini (kg CO₂e) ve gönüllü katkı tutarını görür; emisyon faktörleri gösterilmez. Widget notu: "Ölçülen enerji tüketimine dayalı (Kapsam 1 ve 2)". Widget ayrıca karbon nötrlüğü garanti etmediğini söyler.';
 
 /** Yazılı izinle misafire gösterilebilecek kapsamlar. */
 export const PERMITTED_SCOPES: readonly number[] = [1, 2];
@@ -120,7 +120,7 @@ const BLOCKED_TEXT: Record<ItemBlockedReason, string> = {
  */
 const PROVIDER_FACTOR_REASON_TEXT: Record<string, string> = {
   SOURCE_NOT_REDISTRIBUTABLE:
-    'Ölçüm ortağı bu kalemin emisyon faktörünü lisans koşulları nedeniyle bizimle paylaşamıyor (ör. Türkiye şebeke elektriği). Ölçüm ortağı paylaşılabilir bir faktör sağlayana kadar bu kalem hesaba katılamaz; tahmini değer kullanılmaz.',
+    'Ölçüm ortağı bu kalemin emisyon faktörünü lisans koşulları nedeniyle bizimle paylaşamıyor (ör. Türkiye şebeke elektriği). Ölçüm ortağı paylaşılabilir bir faktör sağlayana kadar bu kalem hesaba katılamaz; varsayılan değer kullanılmaz.',
   OPTION_REQUIRED:
     'Bu kalem için yakıt/tür seçimi gerekiyor; ölçüm ortağının kayıt arayüzü seçimi henüz desteklemiyor.',
   UNVERIFIED: 'Ölçüm ortağı bu faktörü henüz doğrulamadı; doğrulanana kadar hesaba katılamaz.',
@@ -128,7 +128,7 @@ const PROVIDER_FACTOR_REASON_TEXT: Record<string, string> = {
 
 export function providerFactorReasonText(reason: string | null | undefined): string {
   if (reason && PROVIDER_FACTOR_REASON_TEXT[reason]) return PROVIDER_FACTOR_REASON_TEXT[reason];
-  return `Ölçüm ortağı bu kalem için şu anda emisyon faktörü veremiyor${reason ? ` (gerekçe kodu: ${reason})` : ''}. Faktör sağlanana kadar bu kalem hesaba katılamaz; tahmini değer kullanılmaz.`;
+  return `Ölçüm ortağı bu kalem için şu anda emisyon faktörü veremiyor${reason ? ` (gerekçe kodu: ${reason})` : ''}. Faktör sağlanana kadar bu kalem hesaba katılamaz; varsayılan değer kullanılmaz.`;
 }
 
 /** Veri girişi açık ama faktör bekleniyor: formda gösterilen not. */
@@ -509,7 +509,7 @@ const GATE_TEXT: Record<Exclude<PublishGate, { allowed: true }>['reason'], strin
   country_unverified:
     'Bir emisyon faktörünün tesisinizin ülkesine uygunluğu doğrulanamadı; sonuç yalnız önizleme olarak gösterilir.',
   internal_use:
-    'Ölçüm ortağının faktör kullanım izni olmadan hesaplanan değer misafir ekranına alınmaz. Misafir ekranı mevcut tahmini katkıyı göstermeye devam eder.',
+    'Ölçüm ortağının faktör kullanım izni olmadan hesaplanan değer misafir ekranına alınmaz. Misafir ekranı mevcut katkı tutarını göstermeye devam eder.',
   scope_not_permitted:
     'Bu hesap Kapsam 1 ve 2 dışında (ör. Kapsam 3) ya da kapsamı belirtilmemiş satır içeriyor. Ölçüm ortağının kullanım izni yalnız Kapsam 1 ve 2 için geçerli; sonuç misafir ekranına alınamaz.',
 };

@@ -173,7 +173,7 @@ export function CarbonProviderPanel({
               </strong>{' '}
               veya{' '}
               <strong className="font-medium text-[var(--ds-color-heading)]">
-                Bölgesel tahmin
+                Bölgesel ortalama
               </strong>{' '}
               sekmesinden oluşturabilirsiniz; widget fiyatınız oradan güncellenir.
             </p>
@@ -389,8 +389,7 @@ export function CarbonProviderPanel({
         {/* Doğruluk ibaresi KORUNUR: ölçüm ile kredi itfası ayrı süreçlerdir,
             ölçüm kaydı dengeleme sertifikası yerine geçmez. */}
         <p className="text-xs text-neutral-500">
-          Ölçüm sonucu, tesisinizin dönemsel emisyon hesabını belgeler. Ton
-          başına katkı fiyatı temsilidir. Karbon kredisi itfası ve dengeleme
+          Ölçüm sonucu, tesisinizin dönemsel emisyon hesabını belgeler. Karbon kredisi itfası ve dengeleme
           sertifikası ayrı süreçlerdir.
         </p>
       </div>

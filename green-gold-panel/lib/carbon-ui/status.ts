@@ -71,7 +71,7 @@ const PERIOD: Record<PeriodStatus, StatusView> = {
   published: {
     label: 'Yayında',
     tone: 'success',
-    help: 'Misafir ekranındaki tahmini katkı bu ölçüme dayanıyor.',
+    help: 'Misafir ekranındaki katkı tutarı bu ölçüme dayanıyor.',
   },
 };
 

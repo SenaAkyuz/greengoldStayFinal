@@ -86,14 +86,14 @@ export function CarbonPricingCalculator({ hotel, options, disabled }: { hotel: H
       <div aria-live="polite">
         {valid && coefficient !== null && amount !== null ? <>
           <div className="grid gap-4 sm:grid-cols-2">
-            <div className="rounded-xl border border-emerald-100 p-5"><p className="text-sm text-neutral-500">Tahmini ayak izi / oda-gece</p><p className="mt-2 text-2xl font-semibold text-[var(--ds-palette-pine-700)]">{num(coefficient)} <span className="text-sm">kgCO₂e</span></p></div>
+            <div className="rounded-xl border border-emerald-100 p-5"><p className="text-sm text-neutral-500">Karbon ayak izi / oda-gece</p><p className="mt-2 text-2xl font-semibold text-[var(--ds-palette-pine-700)]">{num(coefficient)} <span className="text-sm">kgCO₂e</span></p></div>
             <div className="rounded-xl bg-[var(--ds-palette-pine-700)] p-5 text-white"><p className="text-sm text-emerald-100">Hesaplanan katkı / oda-gece</p><p className="mt-2 text-2xl font-semibold">{money(amount)}</p></div>
           </div>
           <p className="mt-3 text-xs text-neutral-500">{num(coefficient)} ÷ 1.000 × {money(options.demo_price_per_tonne)}. </p>
           <p className="mt-2 text-xs text-neutral-500">Kaynak yöntemi: {[...new Set(matches.map(r => r.room_method ?? 'Belirtilmemiş'))].join(' / ')}.</p>
           <div className="mt-5 rounded-xl bg-neutral-50 p-4">
             <label className="text-sm font-medium">Widget önizlemesi · 1 oda için gece sayısı<input type="number" min="1" max="365" step="1" className={input} value={nights} onChange={e => setNights(e.target.value)} /></label>
-            {validNights ? <p className="mt-3 text-sm">{money(amount)} × {count} gece = <strong>{money(Math.round(amount * count * 100) / 100)}</strong> · yaklaşık {num(coefficient * count)} kgCO₂e</p> : <p className="mt-3 text-sm">1–365 arasında tam gece sayısı girin.</p>}
+            {validNights ? <p className="mt-3 text-sm">{money(amount)} × {count} gece = <strong>{money(Math.round(amount * count * 100) / 100)}</strong> · {num(coefficient * count)} kgCO₂e</p> : <p className="mt-3 text-sm">1–365 arasında tam gece sayısı girin.</p>}
           </div>
         </> : <p className="text-sm text-neutral-600">{!country ? 'Hesaplamak için otelinizin ülkesini seçin.' : !supported ? 'Bu para birimi hesaplayıcıda desteklenmiyor.' : 'Bu seçim için kullanılabilir hesap bulunamadı. Seçiminizi değiştirin.'}</p>}
       </div>

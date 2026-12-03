@@ -763,7 +763,7 @@ export class DashboardService {
       carbon.contributions_count,
     ]);
     rows.push([
-      'Seçilen konaklamaların tahmini emisyonu (kg CO₂e; tahmindir)',
+      'Seçilen konaklamaların emisyonu (kg CO₂e)',
       trNumber(carbon.estimated_co2_kg),
     ]);
 

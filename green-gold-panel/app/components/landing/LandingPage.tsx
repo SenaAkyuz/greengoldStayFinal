@@ -49,7 +49,7 @@ export function LandingPage() {
                 Konaklamada sürdürülebilirliğe <em>yeni bir yaklaşım.</em>
               </h1>
               <p className={styles.heroLead}>
-                GreenGold Stay, otelinizin onaylı enerji verisinden hesaplanan tahmini karbon ayak izini rezervasyon
+                GreenGold Stay, otelinizin onaylı enerji verisinden hesaplanan karbon ayak izini rezervasyon
                 adımında misafirinize sunar ve gönüllü katkı seçeneği tanır.
               </p>
               <div className={styles.heroActions}>
@@ -58,7 +58,7 @@ export function LandingPage() {
               </div>
               <ul className={styles.heroPoints}>
                 <li>Gönüllü katılım</li>
-                <li>Kapsam 1 ve 2 ölçümüne dayalı tahmin</li>
+                <li>Kapsam 1 ve 2 ölçümüne dayalı hesaplama</li>
                 <li>Hızlı entegrasyon</li>
               </ul>
             </div>
@@ -84,7 +84,7 @@ export function LandingPage() {
               <dl className={styles.sampleStats}>
                 <div><dt>Misafir ekranını gören oturum</dt><dd>1.240</dd></div>
                 <div><dt>Gönüllü katkı tercihi</dt><dd>71<span> oturum</span></dd></div>
-                <div><dt>Seçilen konaklamaların tahmini emisyonu</dt><dd>8.520<span> kg CO₂e</span></dd></div>
+                <div><dt>Seçilen konaklamaların emisyonu</dt><dd>8.520<span> kg CO₂e</span></dd></div>
               </dl>
             </div>
           </div>
@@ -131,14 +131,14 @@ export function LandingPage() {
                   Rezervasyon sürecinin <strong>doğal bir parçası.</strong>
                 </h2>
                 <p className={styles.lead}>
-                  Misafir, ödeme adımında konaklamasına ait tahmini karbon ayak izini görür ve katkı kararını kendisi verir.
+                  Misafir, ödeme adımında konaklamasına ait karbon ayak izini görür ve katkı kararını kendisi verir.
                   Katkı seçeneği varsayılan olarak seçili değildir; rezervasyon her iki durumda da aynı şekilde tamamlanır.
                 </p>
                 <ol className={styles.steps}>
                   <li>
                     <span className={styles.stepNo}>1</span>
                     <div>
-                      <h3>Tahmini ayak izi</h3>
+                      <h3>Karbon ayak izi</h3>
                       <p>Gece ve oda sayısına göre, otelinizin onaylı ölçüm verisiyle hesaplanır.</p>
                     </div>
                   </li>
@@ -179,8 +179,8 @@ export function LandingPage() {
                 </h2>
               </div>
               <p className={styles.lead}>
-                Görüntülenme, katkı tercihi ve tahmini emisyon günlük olarak raporlanır. Katkı tercihi, tahsilat ve
-                emisyon tahmini ayrı metrikler olarak sunulur.
+                Görüntülenme, katkı tercihi ve emisyon günlük olarak raporlanır. Katkı tercihi, tahsilat ve
+                emisyon ayrı metrikler olarak sunulur.
               </p>
             </div>
             <PanelSample />
@@ -219,7 +219,7 @@ export function LandingPage() {
                 </li>
                 <li>
                   <strong>Şeffaf raporlama</strong>
-                  <span>Tüm değerler tahmini olarak etiketlenir; yöntem ve kaynak otel panelinde açıklanır.</span>
+                  <span>Her değerin yöntemi ve kaynağı otel panelinde açıklanır.</span>
                 </li>
               </ul>
             </div>
@@ -260,11 +260,11 @@ export function LandingPage() {
               </article>
               <article>
                 <h3>Bilimsel yaklaşım</h3>
-                <p>Tahminler, onaylı tüketim verisi ve yayımlanmış emisyon faktörleriyle GHG Protokolü esas alınarak hesaplanır.</p>
+                <p>Değerler, onaylı tüketim verisi ve yayımlanmış emisyon faktörleriyle GHG Protokolü esas alınarak hesaplanır.</p>
               </article>
               <article>
                 <h3>Şeffaflık</h3>
-                <p>Her değerin tahmini niteliği ve kaynağı misafir ekranında ve otel panelinde açıkça belirtilir.</p>
+                <p>Her değerin kaynağı misafir ekranında ve otel panelinde açıkça belirtilir.</p>
               </article>
             </div>
             </div>
@@ -285,12 +285,12 @@ export function LandingPage() {
                 <p>Misafir ekranı ödeme almaz. Katkı, otelin kendi ödeme sayfasında ya da rezervasyon motorunda (ör. HotelRunner’da ekstra ürün olarak) rezervasyonla birlikte tahsil edilir.</p>
               </details>
               <details>
-                <summary>Tahmini emisyon nasıl hesaplanıyor?</summary>
+                <summary>Emisyon nasıl hesaplanıyor?</summary>
                 <p>Otelin aylık tüketimi ölçüm ortağında onaylanır, emisyon faktörleriyle hesaplanır ve konaklama alanı payıyla dolu oda-geceye bölünür. Sonuç “oda-gece başına kg CO₂e” olarak misafir ekranına alınır.</p>
               </details>
               <details>
                 <summary>GreenGold Stay bir karbon dengeleme ürünü mü?</summary>
-                <p>Hayır. GreenGold Stay karbon kredisi satmaz; misafire konaklamasının tahmini etkisini gösterir ve gönüllü katkı imkânı sunar.</p>
+                <p>Hayır. GreenGold Stay karbon kredisi satmaz; misafire konaklamasının karbon etkisini gösterir ve gönüllü katkı imkânı sunar.</p>
               </details>
               <details>
                 <summary>Entegrasyon nasıl yapılır?</summary>
@@ -327,7 +327,7 @@ export function LandingPage() {
               <Image src={BRAND_LOGO.src} alt="" width={36} height={36} className={styles.brandLogo} />
               <span className={styles.brandNameDark}>GreenGold<span> Stay</span></span>
             </span>
-            <p>Oteller için tahmini karbon ayak izi ve gönüllü katkı platformu.</p>
+            <p>Oteller için karbon ayak izi ve gönüllü katkı platformu.</p>
           </div>
           <nav aria-label="Ürün" className={styles.footerCol}>
             <p className={styles.footerHead}>Ürün</p>
@@ -347,7 +347,7 @@ export function LandingPage() {
           <div className={styles.footerBottomInner}>
             <span>© {new Date().getFullYear()} GreenGold Stay</span>
             <span>Ölçüm altyapısı: 3P Metrics ConnectHub</span>
-            <span>Sayfadaki otel ve rapor verileri örnektir. Gösterilen değerler tahmindir; doğrulanmış emisyon beyanı niteliği taşımaz.</span>
+            <span>Sayfadaki otel ve rapor verileri örnektir.</span>
           </div>
         </div>
       </footer>
@@ -372,7 +372,7 @@ function GuestCardSample({ expanded = false }: { expanded?: boolean }) {
         <p className={styles.gcTitle}>Daha sürdürülebilir bir konaklamayı destekle</p>
         <div className={styles.gcSummary}>
           <div><span>Konaklamanız</span><b>2 gece</b></div>
-          <div><span>Tahmini ayak iziniz</span><b className={styles.gcBig}>≈ 120 <small>kg CO₂e</small></b></div>
+          <div><span>Karbon ayak iziniz</span><b className={styles.gcBig}>120 <small>kg CO₂e</small></b></div>
         </div>
         {expanded && (
           <>
@@ -408,7 +408,7 @@ function PanelSample() {
       <div className={styles.pcStats}>
         <div><span>Görüntülenme</span><b>1.240</b><small>+%12 önceki döneme göre</small></div>
         <div><span>Katkı tercihi</span><b>71</b><small>%5,7 uçtan uca oran</small></div>
-        <div><span>Tahmini emisyon</span><b>8.520 <small>kg CO₂e</small></b><small>seçilen konaklamalar</small></div>
+        <div><span>Emisyon</span><b>8.520 <small>kg CO₂e</small></b><small>seçilen konaklamalar</small></div>
       </div>
       <div className={styles.pcBody}>
         <div>
@@ -420,7 +420,7 @@ function PanelSample() {
           </div>
         </div>
         <div className={styles.pcSide}>
-          <p className={styles.pcLabel}>Misafir ekranındaki tahmin</p>
+          <p className={styles.pcLabel}>Misafir ekranındaki değer</p>
           <b>60 <small>kg CO₂e / oda-gece</small></b>
           <p>Ölçüm ortağının onaylı verisi · Kapsam 1 + 2</p>
           <span className={styles.pcLive}>Yayında · Ekim</span>

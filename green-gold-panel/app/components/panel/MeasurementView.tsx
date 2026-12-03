@@ -54,7 +54,7 @@ export function MeasurementView(p: MeasurementViewProps) {
         size="compact"
         eyebrow="Karbon ölçümü"
         title="Tesisinizin karbon ölçümü"
-        description="Aylık tüketim ve doluluk bilgileriniz, ölçüm ortağımızın onaylı verileriyle oda-gece başına tahmini ayak izine dönüşür."
+        description="Aylık tüketim ve doluluk bilgileriniz, ölçüm ortağımızın onaylı verileriyle oda-gece başına karbon ayak izine dönüşür."
         actions={
           <>
             <ButtonLink href={p.links.profile} variant="secondary">Tesis profili</ButtonLink>
@@ -111,9 +111,9 @@ export function MeasurementView(p: MeasurementViewProps) {
 
       {measured.length > 0 && (
         <Card as="section" aria-labelledby="trend-title">
-          <CardHeader id="trend-title" title={`${p.year} aylık hesaplanan emisyon`} description="Hesaplanmış aylar · tesis toplamı · tahmini" />
+          <CardHeader id="trend-title" title={`${p.year} aylık hesaplanan emisyon`} description="Hesaplanmış aylar · tesis toplamı" />
           <ColumnChart
-            caption={`${p.year} aylık tahmini tesis emisyonu`}
+            caption={`${p.year} aylık tesis emisyonu`}
             data={entries.map((e) => ({
               key: e.period,
               label: monthShort(e.period),

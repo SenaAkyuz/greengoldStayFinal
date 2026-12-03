@@ -26,7 +26,7 @@ function initialMode(hotel: HotelInfo, status: CarbonProviderStatus | null): Mod
 const TABS: [Mode, string][] = [
   ['provider', '3pmetrics ölçümü'],
   ['hotel', 'Otele özgü hesap'],
-  ['regional', 'Bölgesel tahmin'],
+  ['regional', 'Bölgesel ortalama'],
 ];
 
 export function CarbonSettings({

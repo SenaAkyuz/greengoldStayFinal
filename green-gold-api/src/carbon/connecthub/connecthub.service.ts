@@ -942,7 +942,7 @@ export class ConnectHubService {
         status: 'blocked',
         period,
         reason:
-          'Bazı kalemler için 3pmetrics faktörü uygulanamadı; tahmini değerle fiyat üretilmez.',
+          'Bazı kalemler için 3pmetrics faktörü uygulanamadı; varsayılan değerle fiyat üretilmez.',
         calculation,
       };
     }

@@ -55,7 +55,7 @@ export function MeasurementVersionsView({
             },
             {
               key: 'amount',
-              header: 'Gece başı tahmini katkı',
+              header: 'Gece başı katkı',
               cell: (v) => (v.amount_per_night === null || !v.currency ? '—' : money(v.amount_per_night, v.currency)),
               align: 'end',
             },

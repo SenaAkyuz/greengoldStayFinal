@@ -51,11 +51,11 @@ export default async function CarbonPage({
         {carbon && (
           <>
             <HeroBand
-              eyebrow="Karbon etkisi · tahmini"
-              title={<>Seçilen konaklamaların <em>tahmini emisyonu</em></>}
+              eyebrow="Karbon etkisi"
+              title={<>Seçilen konaklamaların <em>emisyonu</em></>}
               lead="Gönüllü katkı niyeti bildiren misafirlerin konaklamaları için hesaplanır. Tahsil edilmiş tutarları ya da doğrulanmış bir dengelemeyi göstermez."
               stats={[
-                { key: 'co2', label: 'Tahmini emisyon', value: fmtMax(carbon.estimated_co2_kg, 1), unit: 'kg CO₂e' },
+                { key: 'co2', label: 'Emisyon', value: fmtMax(carbon.estimated_co2_kg, 1), unit: 'kg CO₂e' },
                 { key: 'n', label: 'Oda-gece (katkı niyeti olan)', value: formatNumber(carbon.total_selected_nights) },
                 { key: 'c', label: 'Katkı niyeti (tekil oturum)', value: formatNumber(carbon.contributions_count) },
               ]}
@@ -66,7 +66,7 @@ export default async function CarbonPage({
                 <EmptyState
                   illustration="leaf"
                   title="Bu dönemde katkı niyeti yok"
-                  description="Misafirler widget’ta tercihlerini kaydettikçe, o konaklamaların tahmini emisyonu burada görünür."
+                  description="Misafirler widget’ta tercihlerini kaydettikçe, o konaklamaların emisyonu burada görünür."
                   actions={<Link className={styles.textLink} href="/misafir-onizleme">Misafir ekranını önizleyin <IconArrow /></Link>}
                 />
               </Card>
@@ -76,12 +76,12 @@ export default async function CarbonPage({
               <Card as="section" aria-labelledby="method-title">
                 <CardHeader id="method-title" title="Nasıl hesaplanır?" headingLevel={2} />
                 <dl className={styles.facts}>
-                  <div><dt>Gecelik tahmini emisyon</dt><dd>{fmtMax(carbon.co2_per_night_kg) ?? '—'} kg CO₂e / oda-gece</dd></div>
+                  <div><dt>Gecelik emisyon</dt><dd>{fmtMax(carbon.co2_per_night_kg) ?? '—'} kg CO₂e / oda-gece</dd></div>
                   <div><dt>Katsayının kaynağı</dt><dd>{pricingSourceLabel(hotel?.carbon_pricing?.provider)}</dd></div>
                   <div><dt>Hesap</dt><dd>oda-gece × gecelik katsayı</dd></div>
                 </dl>
                 <p className={`${styles.small} ${styles.gapTop}`}>
-                  Ölçüm ortağı verisine dayanan katsayı yalnız Kapsam 1 ve 2’yi (yakıt, gaz, satın alınan elektrik) içerir. Değerler tahmindir; resmi sonuç ölçüm ortağının envanter raporudur.{' '}
+                  Ölçüm ortağı verisine dayanan katsayı yalnız Kapsam 1 ve 2’yi (yakıt, gaz, satın alınan elektrik) içerir. Resmi envanter raporu ölçüm ortağındadır.{' '}
                   <Link className={styles.textLink} href="/karbon-olcumu">Karbon ölçümü</Link>
                 </p>
               </Card>
@@ -92,11 +92,11 @@ export default async function CarbonPage({
                   headingLevel={2}
                   description="Yalnız büyüklük fikri vermek için kaba bir karşılaştırma."
                 />
-                <p className={styles.big}>≈ {fmtMax(carbon.tree_equivalent, 1) ?? '—'}<span>ağaç-yılı</span></p>
+                <p className={styles.big}>{fmtMax(carbon.tree_equivalent, 1) ?? '—'}<span>ağaç-yılı</span></p>
                 <details className={styles.details}>
                   <summary>Bu gösterge neye dayanıyor?</summary>
                   <p className={styles.small}>
-                    Tahmini emisyon (kg CO₂e) / 21 kg. 21 kg, bir ağacın bir yılda bağladığı CO₂ için sık kullanılan
+                    Emisyon (kg CO₂e) / 21 kg. 21 kg, bir ağacın bir yılda bağladığı CO₂ için sık kullanılan
                     yuvarlak bir ortalamadır; ağacın türüne, yaşına ve iklime göre büyük ölçüde değişir ve belirli bir
                     ölçüme dayanmaz. Ağaç dikildiği, emisyonun dengelendiği ya da nötrlendiği anlamına gelmez; bu nedenle
                     misafir ekranında ve raporlarda gösterilmez.

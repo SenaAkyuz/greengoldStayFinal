@@ -198,14 +198,14 @@ function allocationModel(pricing: CalculationPricing, period: string, occupied: 
     guestroomsText: emission(pricing.guestrooms_kg),
     perNightKg: `${perNight} kg CO₂e`,
     amount,
-    pricePerTonne: `${money(pricing.price_per_tonne, pricing.currency)} / t (temsili)`,
+    pricePerTonne: `${money(pricing.price_per_tonne, pricing.currency)} / t`,
     occupancy: `%${nf(0, 1).format(pricing.occupancy_percent)}`,
     sentence:
-      `Tesisin ${period} tahmini emisyonu ${emission(pricing.total_kg)}. ` +
+      `Tesisin ${period} emisyonu ${emission(pricing.total_kg)}. ` +
       `Alan payına göre bunun ${percent(pricing.room_share)}'i (${emission(pricing.guestrooms_kg)}) konaklamaya düşer` +
       (occupied ? ` ve ${nf(0, 0).format(occupied)} dolu oda-geceye bölünür` : '') +
       `: oda-gece başına ${perNight} kg CO₂e. ` +
-      `Ton başına ${money(pricing.price_per_tonne, pricing.currency)} temsili fiyatla gece başı tahmini katkı ${amount}.`,
+      `Ton başına ${money(pricing.price_per_tonne, pricing.currency)} fiyatla gece başı katkı ${amount}.`,
   };
 }
 
@@ -251,8 +251,8 @@ export function explainResult(result: CalculatePeriodResult, periodLabel: string
         tone: 'danger',
         title: 'Hesap tamamlanamadı',
         message: calc?.blocking.length
-          ? 'Bazı kalemler için ölçüm ortağının emisyon faktörü uygulanamadı. Tahmini bir değer kullanılmaz; bu ay için katkı tutarı üretilmedi.'
-          : `${result.reason} Tahmini bir değer kullanılmaz; bu ay için katkı tutarı üretilmedi.`,
+          ? 'Bazı kalemler için ölçüm ortağının emisyon faktörü uygulanamadı. Varsayılan bir değer kullanılmaz; bu ay için katkı tutarı üretilmedi.'
+          : `${result.reason} Varsayılan bir değer kullanılmaz; bu ay için katkı tutarı üretilmedi.`,
         blocking: (calc?.blocking ?? []).map((b) => ({ name: b.item_name, text: blockingText(b.code, b.provider_reason) })),
         inventory: calc ? `${calc.inventory.name} (${calc.inventory.year})` : undefined,
       };

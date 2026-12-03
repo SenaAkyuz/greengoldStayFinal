@@ -233,7 +233,8 @@ describe('ReportsView (UX-5.x)', () => {
     const html = await renderReports(10, 2);
     expect(html).toContain('Misafir etkileşimi · katkı niyeti');
     expect(html).toContain('Gerçek ödeme');
-    expect(html).toContain('Tahmini emisyon');
+    expect(html).toContain('Emisyon');
+    expect(html).not.toMatch(/[Tt]ahmin/);
     expect(html).toContain('kg CO₂e');
     expect(html).toMatch(/Kasım 2026/);
     expect(html).not.toMatch(/ağaç-yılı/i);

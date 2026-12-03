@@ -47,7 +47,7 @@ export function CalculationResultView({ model }: { model: ResultModel }) {
               <strong>{model.allocation.perNightKg}</strong>
             </div>
             <div className={styles.resultBig}>
-              <span className={styles.muted}>Gece başı tahmini katkı</span>
+              <span className={styles.muted}>Gece başı katkı</span>
               <strong>{model.allocation.amount}</strong>
             </div>
             <div className={styles.resultBig}>
@@ -163,7 +163,7 @@ export function CalculationResultView({ model }: { model: ResultModel }) {
       )}
       <p className={styles.small}>
         Durum: <StatusPill tone={view.tone}>{view.label}</StatusPill>
-        {model.inventory ? ` · Faktör envanteri: ${model.inventory}` : ''} · Sonuçlar tahminidir; resmi sonuç ölçüm ortağımızın envanter raporudur.
+        {model.inventory ? ` · Faktör envanteri: ${model.inventory}` : ''} · Resmi envanter raporu ölçüm ortağımızdadır.
       </p>
     </div>
   );
