@@ -26,12 +26,12 @@ export async function generateMetadata(): Promise<Metadata> {
   const { data: { user } } = await supabase.auth.getUser();
   if (user) return { title: 'Genel bakış · GreenGold Stay' };
   return {
-    title: 'GreenGold Stay · Oteller için tahmini karbon ayak izi ve gönüllü katkı',
+    title: 'GreenGold Stay · Oteller için karbon ayak izi ve gönüllü katkı',
     description:
-      'Misafir, rezervasyon adımında konaklamasının tahmini karbon ayak izini görür ve isterse gönüllü katkı verir. Tahmin, otelin onaylı enerji tüketimine (Kapsam 1 ve 2) dayanır.',
+      'Misafir, rezervasyon adımında konaklamasının karbon ayak izini görür ve isterse gönüllü katkı verir. Değer, otelin onaylı enerji tüketimine (Kapsam 1 ve 2) dayanır.',
     openGraph: {
       title: 'GreenGold Stay',
-      description: 'Oteller için tahmini karbon ayak izi ve isteğe bağlı gönüllü katkı.',
+      description: 'Oteller için karbon ayak izi ve isteğe bağlı gönüllü katkı.',
       type: 'website',
       locale: 'tr_TR',
       images: [{ url: '/marketing/og-greengold-stay.jpg', width: 1200, height: 630, alt: 'GreenGold Stay' }],

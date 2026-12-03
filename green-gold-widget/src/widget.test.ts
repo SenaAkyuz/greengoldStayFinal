@@ -172,7 +172,7 @@ describe('green-gold-widget', () => {
     expect(eventCalls).toHaveLength(0);
   });
 
-  it('(e) canlı sayaç: impact > 0 -> satır + "Tahmini" rozeti', async () => {
+  it('(e) canlı sayaç: impact > 0 -> satır; "tahmini" rozeti yok', async () => {
     installFetch({ impact: IMPACT });
     const el = await mountWidget(baseAttrs());
     await flush(); // impact fetch + rerender
@@ -180,7 +180,8 @@ describe('green-gold-widget', () => {
     const impact = el.shadowRoot!.querySelector('.impact');
     expect(impact).toBeTruthy();
     expect(impact!.textContent).toContain('16,6'); // tr-TR biçimi
-    expect(impact!.querySelector('.badge')).toBeTruthy();
+    expect(impact!.querySelector('.badge')).toBeNull();
+    expect(impact!.textContent).not.toMatch(/tahmin|≈/);
   });
 
   it('(f) impact yok/0 -> satır gizli (boş övünme yok)', async () => {
@@ -253,15 +254,14 @@ describe('green-gold-widget — ölçüm tabanlı tahmin (3P yazılı izni: Kaps
     estimated_co2_per_night_kg: 12.4,
   };
 
-  it('TR: kaynak satırı Kapsam 1 ve 2 der, doğrulanmış beyan/nötrlük notu görünür', async () => {
+  it('TR: kaynak satırı Kapsam 1 ve 2 der; "tahmini"/beyan notu yok, nötrlük uyarısı alt başlıkta', async () => {
     installFetch({ config: MEASURED });
     const el = await mountWidget({ ...baseAttrs(), 'data-rooms': '2' });
     const notes = [...el.shadowRoot!.querySelectorAll('.co2-note')].map((n) => n.textContent ?? '');
-    expect(notes[0]).toContain('Ölçülen enerji tüketimine dayalı tahmin (Kapsam 1 ve 2)');
+    expect(notes[0]).toContain('Ölçülen enerji tüketimine dayalı (Kapsam 1 ve 2)');
     expect(notes[0]).toContain('2 oda');
-    expect(el.shadowRoot!.querySelector('.measured-note')!.textContent).toBe(
-      'Doğrulanmış bir emisyon beyanı değildir.',
-    );
+    expect(el.shadowRoot!.querySelector('.measured-note')).toBeNull();
+    expect(visibleText(el).toLowerCase()).not.toMatch(/tahmin|temsili|≈/);
     // Nötrlük uyarısı alt başlıkta bir kez:
     expect(visibleText(el)).toContain('karbon nötrlüğü garanti etmez');
     const text = visibleText(el).toLowerCase();
@@ -269,36 +269,34 @@ describe('green-gold-widget — ölçüm tabanlı tahmin (3P yazılı izni: Kaps
     expect(text).not.toMatch(/dengele|offset|nötrdür|karbon-nötr|faktör/);
   });
 
-  it('EN: measured note, no neutrality/offset claim', async () => {
+  it('EN: source line, no estimate wording, no neutrality/offset claim', async () => {
     installFetch({ config: MEASURED });
     const el = await mountWidget({ ...baseAttrs(), 'data-lang': 'en' });
     expect(el.shadowRoot!.querySelector('.co2-note')!.textContent).toContain(
-      'Estimate based on measured energy use (Scope 1 and 2)',
+      'Based on measured energy use (Scope 1 and 2)',
     );
-    expect(el.shadowRoot!.querySelector('.measured-note')!.textContent).toBe(
-      'This is not a verified emissions statement.',
-    );
+    expect(el.shadowRoot!.querySelector('.measured-note')).toBeNull();
+    expect(visibleText(el).toLowerCase()).not.toMatch(/estimat|indicative|≈/);
     expect(visibleText(el)).toContain('does not guarantee carbon neutrality');
     const text = visibleText(el).toLowerCase();
     expect(text).toContain('scope 1 and 2');
     expect(text).not.toMatch(/offset|carbon-neutral|is carbon neutral|factor/);
   });
 
-  it('ölçüm tabanı yoksa (CCA / otel girdisi) eski kaynak satırı, ek not yok', async () => {
+  it('ölçüm tabanı yoksa (CCA / otel girdisi) otel verisi kaynak satırı', async () => {
     installFetch({ config: { ...MEASURED, carbon_estimate_basis: undefined } });
     const el = await mountWidget(baseAttrs());
-    expect(el.shadowRoot!.querySelector('.co2-note')!.textContent).toContain('Otel verileriyle tahmin');
-    expect(el.shadowRoot!.querySelector('.measured-note')).toBeNull();
+    expect(el.shadowRoot!.querySelector('.co2-note')!.textContent).toContain('Otel verilerine dayalı');
   });
 
   it('önizleme fiyatı API ölçüm tabanını taşımaz; yalnız data-preview-basis ile', async () => {
     installFetch({ config: MEASURED });
     const attrs = { ...baseAttrs(), 'data-preview': 'true', 'data-preview-amount': '4', 'data-preview-co2': '10', 'data-preview-currency': 'EUR' };
     const el = await mountWidget(attrs);
-    expect(el.shadowRoot!.querySelector('.measured-note')).toBeNull();
+    expect(el.shadowRoot!.querySelector('.co2-note')!.textContent).not.toContain('Kapsam 1 ve 2');
     el.setAttribute('data-preview-basis', 'measured_scope_1_2');
     await flush();
-    expect(el.shadowRoot!.querySelector('.measured-note')).not.toBeNull();
+    expect(el.shadowRoot!.querySelector('.co2-note')!.textContent).toContain('Kapsam 1 ve 2');
   });
 });
 

@@ -35,7 +35,7 @@ describe('explainResult — durumlar', () => {
   it('faktör eksik: tahmin yok, tutar yok, kalem bazında neden', () => {
     const m = explainResult(sample('eksik'), 'Ekim 2026', 2140);
     expect(m.tone).toBe('danger');
-    expect(m.message).toBe('Bazı kalemler için ölçüm ortağının emisyon faktörü uygulanamadı. Tahmini bir değer kullanılmaz; bu ay için katkı tutarı üretilmedi.');
+    expect(m.message).toBe('Bazı kalemler için ölçüm ortağının emisyon faktörü uygulanamadı. Varsayılan bir değer kullanılmaz; bu ay için katkı tutarı üretilmedi.');
     expect(m.allocation).toBeUndefined();
     expect(m.totals).toBeUndefined();
     expect(m.blocking).toEqual([
@@ -70,7 +70,7 @@ describe('explainResult — durumlar', () => {
     expect(m.totals!.scopes.map((s) => s.label)).toEqual(['Kapsam 1 · doğrudan', 'Kapsam 2 · satın alınan enerji']);
     expect(m.totals!.biogenic).toMatch(/kapsamlar dışındadır/);
     expect(m.lines![0].factorSource).toBe('Örnek kaynak 2026 · veri yılı 2026');
-    expect(m.allocation!.sentence).toMatch(/konaklamaya düşer ve 2\.140 dolu oda-geceye bölünür: oda-gece başına .* kg CO₂e\. Ton başına .*25,00.* temsili fiyatla gece başı tahmini katkı/);
+    expect(m.allocation!.sentence).toMatch(/konaklamaya düşer ve 2\.140 dolu oda-geceye bölünür: oda-gece başına .* kg CO₂e\. Ton başına .*25,00.* fiyatla gece başı katkı/);
     expect(m.ignored[0]).toMatch(/Soğutucu gaz dolumu/);
     // Ekrandaki sayılar backend fiyatıyla aynı (yeniden hesaplanmaz):
     if (r.status === 'calculated') expect(m.allocation!.amount).toBe(money(r.pricing.amount_per_night, 'EUR'));
@@ -103,13 +103,13 @@ describe('görünümler', () => {
     const html = renderToStaticMarkup(<CalculationResultView model={explainResult(sample('onizleme'), 'Ekim 2026', 2140)} />);
     expect(html).toContain('Başka ülkenin faktörü');
     expect(html).toContain('Faktör: Birleşik Arap Emirlikleri');
-    expect(html).toContain('Gece başı tahmini katkı');
+    expect(html).toContain('Gece başı katkı');
     expect(html).toContain('Kontroller · ');
-    expect(html).toContain('resmi sonuç ölçüm ortağımızın envanter raporudur');
+    expect(html).toContain('Resmi envanter raporu ölçüm ortağımızdadır');
   });
   it('engelli sonuçta tutar alanları yok', () => {
     const html = renderToStaticMarkup(<CalculationResultView model={explainResult(sample('eksik'), 'Ekim 2026', 2140)} />);
-    expect(html).not.toContain('Gece başı tahmini katkı');
+    expect(html).not.toContain('Gece başı katkı');
     expect(html).toContain('Hesaplanamayan kalemler');
   });
   it('panel ilk durumda sağlayıcıya istek atmaz; yalnız "Hesapla" düğmesi', () => {

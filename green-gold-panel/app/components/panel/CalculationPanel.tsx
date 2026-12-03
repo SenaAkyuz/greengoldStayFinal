@@ -173,7 +173,7 @@ export function CalculationPanel({
               <p className={`${styles.small} ${styles.grow}`}>
                 {isLive
                   ? 'Bu ölçüm misafir ekranında; yeniden yayına almanız gerekmez. Yeni bir dönem hesaplandığında buradan güncelleyebilirsiniz.'
-                  : 'Mevcut tahmini katkı, yalnız bu düğmeyle ve tüm kontroller geçerse değişir.'}
+                  : 'Mevcut katkı tutarı, yalnız bu düğmeyle ve tüm kontroller geçerse değişir.'}
               </p>
               <Button
                 type="button"
@@ -204,7 +204,7 @@ export function CalculationPanel({
           <div><dt>Şu an</dt><dd>{cmp.current ?? '—'}</dd></div>
           <div><dt>Yeni</dt><dd>{cmp.next ?? '—'}</dd></div>
         </dl>
-        <p>{periodLabel} ölçümüne dayanır; misafir yalnız tahmini emisyonu ve gönüllü katkı tutarını görür.</p>
+        <p>{periodLabel} ölçümüne dayanır; misafir yalnız emisyonu ve gönüllü katkı tutarını görür.</p>
       </ConfirmDialog>
     </Card>
   );

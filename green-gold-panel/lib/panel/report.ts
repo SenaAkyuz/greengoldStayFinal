@@ -64,7 +64,7 @@ export const METRIC_GLOSSARY = [
   { term: 'Katkı niyeti', text: 'Misafirin “Tercihimi kaydet” düğmesine bastığı oturum. Rezervasyona ücret eklenmez; gerçek ödeme ayrıca, rezervasyon sistemi üzerinden yapılır.' },
   { term: 'Seçim oranı', text: 'Katkı seçimi / görüntülenme. Görüntülenme yoksa hesaplanmaz (“—”).' },
   { term: 'Uçtan uca oran', text: 'Katkı niyeti / görüntülenme: misafir ekranını gören oturumların ne kadarının tercihini kaydettiği.' },
-  { term: 'Tahmini emisyon', text: 'Katkı niyeti bildiren konaklamaların oda-gece sayısı × gecelik tahmini emisyon (kg CO₂e). Tahmindir; doğrulanmış bir emisyon beyanı ya da dengeleme değildir.' },
+  { term: 'Emisyon', text: 'Katkı niyeti bildiren konaklamaların oda-gece sayısı × gecelik emisyon (kg CO₂e).' },
 ] as const;
 
 /** En fazla `max` ondalık (tam sayıda ondalık yok): 4,3 · 0,687 · 1.240. */

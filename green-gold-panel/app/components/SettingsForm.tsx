@@ -315,7 +315,7 @@ export function SettingsForm({
             note="Tanımlayıcı alan (şehir/premium ayrımı); Green Gold belirler."
           />
           <ReadOnlyField
-            label="Kayıtlı tahmini CO₂e katsayısı"
+            label="Kayıtlı CO₂e katsayısı"
             value={`${hotel.estimated_co2_per_night_kg.toLocaleString('tr-TR')} kgCO₂e/oda-gece`}
             note={hotel.carbon_pricing ? "Son kaydedilen hesap." : "Karbon hesabı henüz oluşturulmadı; varsayılan katsayı kullanılıyor."}
           />

@@ -83,10 +83,10 @@ function LoginInner({ demoEnabled }: { demoEnabled: boolean }) {
         </Link>
         <div className="relative max-w-xl">
           <div className="text-xs font-bold uppercase tracking-[0.2em] text-[var(--ds-palette-sun-300)]">Otel yönetim paneli</div>
-          <h2 className="mt-5 font-sans text-5xl font-medium leading-[1.06] tracking-[-0.055em]">Misafir ilgisini ve tahmini etkiyi tek yerden izleyin.</h2>
+          <h2 className="mt-5 font-sans text-5xl font-medium leading-[1.06] tracking-[-0.055em]">Misafir ilgisini ve karbon etkisini tek yerden izleyin.</h2>
           <p className="mt-5 max-w-md text-sm leading-7 text-[var(--ds-color-inverse-muted)]">Misafir ekranı etkileşimleri, karbon ölçümü ve entegrasyon ayarları tek panelde.</p>
         </div>
-        <div className="relative text-xs text-[var(--ds-color-inverse-muted)]">Ölçüm altyapısı: 3P Metrics · Sonuçlar tahminidir.</div>
+        <div className="relative text-xs text-[var(--ds-color-inverse-muted)]">Ölçüm altyapısı: 3P Metrics</div>
       </section>
 
       <div className="flex items-center justify-center px-5 py-14">

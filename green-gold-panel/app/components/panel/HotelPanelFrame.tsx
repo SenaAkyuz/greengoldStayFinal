@@ -105,7 +105,7 @@ export function HotelPanelFrame({
         <>
           <SignOutControl variant="side" />
           <p className={styles.sideNote}>
-            Ölçüm altyapısı: 3P Metrics · sonuçlar tahminidir.
+            Ölçüm altyapısı: 3P Metrics
           </p>
         </>
       }

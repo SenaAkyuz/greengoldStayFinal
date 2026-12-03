@@ -320,7 +320,7 @@ describe('sağlayıcı faktör gerekçeleri (kullanıcı dili)', () => {
   it('SOURCE_NOT_REDISTRIBUTABLE → lisans açıklaması; kod metne girmez', () => {
     const text = providerFactorReasonText('SOURCE_NOT_REDISTRIBUTABLE');
     expect(text).toMatch(/lisans koşulları nedeniyle/);
-    expect(text).toMatch(/tahmini değer kullanılmaz/);
+    expect(text).toMatch(/varsayılan değer kullanılmaz/);
     expect(text).not.toContain('SOURCE_NOT_REDISTRIBUTABLE');
   });
   it('tanınmayan kod → genel metin + kod (destek için); kodsuz → genel metin', () => {

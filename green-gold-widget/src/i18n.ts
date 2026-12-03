@@ -6,11 +6,9 @@ interface Strings {
   checkboxLabel: string;
   totalLabel: string;
   co2Label: string;
-  estimatedBadge: string;
   perNight: (amount: string, rooms: number, nights: number) => string;
   addButton: string;
   confirmation: string;
-  co2Note: string;
   previewBadge: string;
   impactLine: (co2: string, trees: string) => string;
   /** Başlık şeridindeki ikinci satır (otel adının altında). */
@@ -30,8 +28,6 @@ interface Strings {
     measured: boolean,
     rooms: number,
   ) => string;
-  /** Ölçüm tabanlı (Kapsam 1–2) tahminde ek dürüstlük notu. */
-  measuredNote: string;
 }
 
 // Dürüstlük notu: bu widget karbon kredisi SATMAZ, offset ÜRETMEZ, ödeme
@@ -45,8 +41,7 @@ export const I18N: Record<Lang, Strings> = {
       `${hotel}'in sürdürülebilirlik programını desteklemek için bir tercih — karbon nötrlüğü garanti etmez.`,
     checkboxLabel: 'Bu seçeneği tercih ediyorum',
     totalLabel: 'Toplam katkı',
-    co2Label: 'Tahmini karbon etkisi',
-    estimatedBadge: 'Tahmini',
+    co2Label: 'Karbon etkisi',
     perNight: (amount, rooms, nights) =>
       rooms > 1
         ? `${amount} × ${rooms} oda × ${nights} gece`
@@ -54,7 +49,6 @@ export const I18N: Record<Lang, Strings> = {
     addButton: 'Tercihimi kaydet',
     confirmation:
       'Tercihinizi kaydettik. Rezervasyonunuza henüz herhangi bir ücret eklenmedi.',
-    co2Note: 'Ayak izi tahminidir; kesin ölçüm değildir.',
     previewBadge: 'Önizleme',
     brandLine: 'Sürdürülebilir konaklama',
     eyebrow: 'Gönüllü katkı',
@@ -63,19 +57,17 @@ export const I18N: Record<Lang, Strings> = {
     stayLabel: 'Konaklamanız',
     stayValue: (nights, rooms) =>
       rooms > 1 ? `${nights} gece · ${rooms} oda` : `${nights} gece`,
-    footprintLabel: 'Tahmini ayak iziniz',
+    footprintLabel: 'Karbon ayak iziniz',
     impactLine: (co2, _trees) =>
-      `Bu ay bu otelde seçilen konaklamaların tahmini emisyonu ≈ ${co2} kg CO₂e`,
+      `Bu ay bu otelde seçilen konaklamaların emisyonu: ${co2} kg CO₂e`,
     sourceNote: (source, measured, rooms) =>
       `${
         measured
-          ? 'Ölçülen enerji tüketimine dayalı tahmin (Kapsam 1 ve 2)'
+          ? 'Ölçülen enerji tüketimine dayalı (Kapsam 1 ve 2)'
           : source === 'hotel'
-            ? 'Otel verileriyle tahmin'
-            : 'Bölgesel tahmin'
-      } · Temsili fiyat · ${rooms} oda`,
-    // Karbon nötrlüğü uyarısı alt başlıkta (subheading) zaten var; tekrar edilmez.
-    measuredNote: 'Doğrulanmış bir emisyon beyanı değildir.',
+            ? 'Otel verilerine dayalı'
+            : 'Bölgesel verilere dayalı'
+      } · ${rooms} oda`,
   },
   en: {
     heading: 'Support a more sustainable stay',
@@ -83,8 +75,7 @@ export const I18N: Record<Lang, Strings> = {
       `A preference to support ${hotel}'s sustainability program — this does not guarantee carbon neutrality.`,
     checkboxLabel: 'I am interested in this option',
     totalLabel: 'Total contribution',
-    co2Label: 'Estimated carbon impact',
-    estimatedBadge: 'Estimated',
+    co2Label: 'Carbon impact',
     perNight: (amount, rooms, nights) =>
       rooms > 1
         ? `${amount} × ${rooms} rooms × ${nights} night${nights === 1 ? '' : 's'}`
@@ -92,7 +83,6 @@ export const I18N: Record<Lang, Strings> = {
     addButton: 'Save my preference',
     confirmation:
       'Your preference has been recorded. No charge has been added to your booking.',
-    co2Note: 'The footprint is an estimate, not an exact measurement.',
     previewBadge: 'Preview',
     brandLine: 'Sustainable stay',
     eyebrow: 'Voluntary contribution',
@@ -102,24 +92,23 @@ export const I18N: Record<Lang, Strings> = {
     stayValue: (nights, rooms) =>
       `${nights} night${nights === 1 ? '' : 's'}` +
       (rooms > 1 ? ` · ${rooms} rooms` : ''),
-    footprintLabel: 'Your estimated footprint',
+    footprintLabel: 'Your carbon footprint',
     impactLine: (co2, _trees) =>
-      `This month, the estimated footprint of stays choosing this option ≈ ${co2} kg CO₂e`,
+      `This month, the footprint of stays choosing this option: ${co2} kg CO₂e`,
     sourceNote: (source, measured, rooms) =>
       `${
         measured
-          ? 'Estimate based on measured energy use (Scope 1 and 2)'
+          ? 'Based on measured energy use (Scope 1 and 2)'
           : source === 'hotel'
-            ? 'Hotel-based estimate'
-            : 'Regional estimate'
-      } · Indicative price · ${rooms} room${rooms === 1 ? '' : 's'}`,
-    measuredNote: 'This is not a verified emissions statement.',
+            ? 'Based on hotel data'
+            : 'Based on regional data'
+      } · ${rooms} room${rooms === 1 ? '' : 's'}`,
   },
 };
 
 // Yalnızca bu alanlar otel bazlı override edilebilir (bkz. green-gold-api
 // src/common/widget-settings.ts). Karbon/tahmin iddiası taşıyan metinler
-// (subheading, co2Note, impactLine, estimatedBadge...) KASITLI OLARAK
+// (subheading, impactLine, sourceNote...) KASITLI OLARAK
 // override edilemez — bir otelin yanıltıcı bir dürüstlük iddiası eklemesini
 // mimari olarak imkânsız kılar.
 export type OverridableField =

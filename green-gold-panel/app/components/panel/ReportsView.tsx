@@ -72,7 +72,7 @@ export function ReportsView({
         size="compact"
         eyebrow="Veri özeti"
         title="Raporlar"
-        description={`Misafir etkileşimi, katkı niyeti ve tahmini emisyon${periodText ? ` · ${periodText}` : ''}. Saatler otelin saat dilimine göredir.`}
+        description={`Misafir etkileşimi, katkı niyeti ve emisyon${periodText ? ` · ${periodText}` : ''}. Saatler otelin saat dilimine göredir.`}
         actions={
           <a href={exportHref} className={styles.csvLink} download>
             CSV indir <span className={styles.small}>(Excel uyumlu)</span>
@@ -174,9 +174,9 @@ export function ReportsView({
             <Card as="section" aria-labelledby="co2-title">
               <CardHeader
                 id="co2-title"
-                title="Tahmini emisyon"
+                title="Emisyon"
                 headingLevel={2}
-                description="Katkı niyeti bildiren konaklamaların tahmini emisyonu."
+                description="Katkı niyeti bildiren konaklamaların emisyonu."
                 actions={<Link className={styles.textLink} href={links.carbon}>Yöntem <IconArrow /></Link>}
               />
               <p className={styles.big}>
@@ -184,7 +184,7 @@ export function ReportsView({
               </p>
               <p className={`${styles.small} ${styles.gapTopSm}`}>
                 {formatNumber(report.carbon.total_selected_nights) ?? '—'} oda-gece × {fmtMax(report.carbon.co2_per_night_kg) ?? '—'} kg CO₂e/oda-gece.
-                {previous ? ` Önceki dönem: ${fmtMax(previous.carbon.estimated_co2_kg, 1)} kg CO₂e.` : ''} Tahmindir; doğrulanmış emisyon beyanı ya da dengeleme değildir.
+                {previous ? ` Önceki dönem: ${fmtMax(previous.carbon.estimated_co2_kg, 1)} kg CO₂e.` : ''}
               </p>
             </Card>
           </div>
