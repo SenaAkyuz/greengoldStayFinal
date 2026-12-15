@@ -5,6 +5,9 @@ import "./design/tokens.css";
 import "./globals.css";
 import { createClient } from '@/lib/supabase/server';
 import { SessionGuard } from './components/SessionGuard';
+import { getLocale } from '@/lib/i18n/server';
+import { LocaleProvider } from '@/lib/i18n/client';
+import { tx } from '@/lib/i18n/locale';
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -28,11 +31,14 @@ const dsSans = DM_Sans({
 // OG görselinin mutlak adresi için (tanımlı değilse Next yerel adresi kullanır).
 const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL;
 
-export const metadata: Metadata = {
-  metadataBase: SITE_URL && /^https?:\/\//.test(SITE_URL) ? new URL(SITE_URL) : undefined,
-  title: "GreenGold Stay",
-  description: "Oteller için karbon ayak izi ve gönüllü katkı",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const locale = await getLocale();
+  return {
+    metadataBase: SITE_URL && /^https?:\/\//.test(SITE_URL) ? new URL(SITE_URL) : undefined,
+    title: "GreenGold Stay",
+    description: tx(locale, "Oteller için karbon ayak izi ve gönüllü katkı", "Carbon footprint and voluntary contributions for hotels"),
+  };
+}
 
 // viewport-fit=cover → iPhone çentik/safe-area env() değerleri aktifleşir.
 // userScalable kapatılmaz (a11y): iOS oto-zoom'u input font-size:16px ile önlenir.
@@ -50,14 +56,17 @@ export default async function RootLayout({
 }>) {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
+  const locale = await getLocale();
   return (
     <html
-      lang="tr"
+      lang={locale}
       className={`${geistSans.variable} ${geistMono.variable} ${dsSans.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col">
-        {user && <SessionGuard userId={user.id} />}
-        {children}
+        <LocaleProvider locale={locale}>
+          {user && <SessionGuard userId={user.id} />}
+          {children}
+        </LocaleProvider>
       </body>
     </html>
   );

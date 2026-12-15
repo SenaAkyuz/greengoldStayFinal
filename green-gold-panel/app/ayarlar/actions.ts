@@ -20,6 +20,8 @@ import {
   type HotelCarbonResult,
   type HotelUpdate,
 } from '@/lib/api';
+import { getLocale } from '@/lib/i18n/server';
+import { tx } from '@/lib/i18n/locale';
 
 export type SettingsState = {
   status: 'idle' | 'success' | 'error';
@@ -41,8 +43,10 @@ export async function saveSettings(
     data: { session },
   } = await supabase.auth.getSession();
   const token = session?.access_token;
+  const locale = await getLocale();
+  const t = (tr: string, en: string) => tx(locale, tr, en);
   if (!token) {
-    return { status: 'error', message: 'Oturum bulunamadı, tekrar giriş yapın.' };
+    return { status: 'error', message: t('Oturum bulunamadı, tekrar giriş yapın.', 'Session not found; please sign in again.') };
   }
 
   const str = (k: string) => (formData.get(k)?.toString() ?? '').trim();
@@ -59,8 +63,8 @@ export async function saveSettings(
   };
   if (str('carbon_mode') === 'hotel') {
     const raw = str('hotel_carbon');
-    if (!raw) return { status: 'error', message: 'Kaydetmeden önce karbon hesabını tamamlayın.' };
-    try { patch.hotel_carbon = JSON.parse(raw); } catch { return { status: 'error', message: 'Hesap bilgileri okunamadı.' }; }
+    if (!raw) return { status: 'error', message: t('Kaydetmeden önce karbon hesabını tamamlayın.', 'Complete the carbon calculation before saving.') };
+    try { patch.hotel_carbon = JSON.parse(raw); } catch { return { status: 'error', message: t('Hesap bilgileri okunamadı.', 'The calculation details could not be read.') }; }
   } else if (str('carbon_country')) {
     patch.carbon_country = str('carbon_country');
     patch.carbon_state = str('carbon_state');
@@ -83,7 +87,7 @@ export async function saveSettings(
   revalidatePath('/misafir-onizleme');
   revalidatePath('/karbon');
   revalidatePath('/sertifikalar');
-  return { status: 'success', message: 'Ayarlar kaydedildi.' };
+  return { status: 'success', message: t('Ayarlar kaydedildi.', 'Settings saved.') };
 }
 
 /**
@@ -96,7 +100,7 @@ export async function importProviderMeasurement(input: ProviderImportInput) {
   const {
     data: { session },
   } = await supabase.auth.getSession();
-  if (!session?.access_token) return { data: null, error: 'Oturum bulunamadı.' };
+  if (!session?.access_token) return { data: null, error: tx(await getLocale(), 'Oturum bulunamadı.', 'Session not found.') };
 
   const response = await importCarbonMeasurement(session.access_token, input);
   if (response.data) revalidatePath('/ayarlar');
@@ -109,7 +113,7 @@ export async function activateProviderMeasurement(measurementId: string) {
   const {
     data: { session },
   } = await supabase.auth.getSession();
-  if (!session?.access_token) return { data: null, error: 'Oturum bulunamadı.' };
+  if (!session?.access_token) return { data: null, error: tx(await getLocale(), 'Oturum bulunamadı.', 'Session not found.') };
 
   const response = await activateCarbonMeasurement(
     session.access_token,
@@ -127,23 +131,23 @@ export async function activateProviderMeasurement(measurementId: string) {
 export async function previewHotelCarbon(input: HotelCarbonInput) {
   const supabase = await createClient();
   const { data: { session } } = await supabase.auth.getSession();
-  if (!session?.access_token) return { data: null, error: 'Oturum bulunamadı.' };
+  if (!session?.access_token) return { data: null, error: tx(await getLocale(), 'Oturum bulunamadı.', 'Session not found.') };
   return previewCarbon(session.access_token, input);
 }
 
 export async function calculateAndApplyHotelCarbon(input: HotelCarbonInput) {
   const supabase = await createClient();
   const { data: { session } } = await supabase.auth.getSession();
-  if (!session?.access_token) return { data: null, error: 'Oturum bulunamadı.' };
+  if (!session?.access_token) return { data: null, error: tx(await getLocale(), 'Oturum bulunamadı.', 'Session not found.') };
 
   const response = await updateHotel(session.access_token, { hotel_carbon: input });
   if (response.error || !response.data) {
-    return { data: null, error: response.error ?? 'Karbon hesabı kaydedilemedi.' };
+    return { data: null, error: response.error ?? tx(await getLocale(), 'Karbon hesabı kaydedilemedi.', 'The carbon calculation could not be saved.') };
   }
 
   const pricing = response.data.carbon_pricing;
   if (!pricing || pricing.provider !== 'hotel-input-demo' || !pricing.input) {
-    return { data: null, error: 'Kaydedilen karbon hesabı okunamadı.' };
+    return { data: null, error: tx(await getLocale(), 'Kaydedilen karbon hesabı okunamadı.', 'The saved carbon calculation could not be read.') };
   }
 
   revalidatePath('/ayarlar');
@@ -165,7 +169,7 @@ async function accessToken(): Promise<string | null> {
   return session?.access_token ?? null;
 }
 
-const NO_SESSION = { data: null, error: 'Oturum bulunamadı.' } as const;
+const NO_SESSION = { data: null, error: 'Oturum bulunamadı. / Session not found.' } as const;
 
 export async function loadProviderUnits() {
   const token = await accessToken();
@@ -206,7 +210,7 @@ export async function attachCarbonEntryDocument(
   if (!token) return NO_SESSION;
   const file = form.get('file');
   if (!(file instanceof File) || file.size === 0) {
-    return { data: null, error: 'Dosya seçilmedi.' };
+    return { data: null, error: tx(await getLocale(), 'Dosya seçilmedi.', 'No file selected.') };
   }
   const outbound = new FormData();
   outbound.append('file', file, file.name);

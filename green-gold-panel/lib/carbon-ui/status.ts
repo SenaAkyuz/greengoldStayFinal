@@ -7,6 +7,8 @@
  * sağlayıcı iç kodu içermez.
  */
 
+import { intlLocale, type Locale } from '../i18n/locale';
+
 export type UiTone = 'neutral' | 'info' | 'success' | 'warning' | 'danger' | 'pending';
 
 export interface StatusView {
@@ -75,8 +77,20 @@ const PERIOD: Record<PeriodStatus, StatusView> = {
   },
 };
 
-export function periodStatusView(status: PeriodStatus): StatusView {
-  return PERIOD[status];
+const PERIOD_EN: Record<PeriodStatus, Pick<StatusView, 'label' | 'help'>> = {
+  future: { label: 'Upcoming month', help: 'This month has not started yet.' },
+  in_progress: { label: 'Month in progress', help: 'Data can be entered once the month ends.' },
+  empty: { label: 'Awaiting data', help: 'Enter this month’s consumption and occupancy.' },
+  draft: { label: 'Incomplete', help: 'Some data has been entered; complete it and submit.' },
+  awaiting_approval: { label: 'Awaiting approval', help: 'Records are awaiting approval by our measurement partner. The calculation runs once they are approved.' },
+  blocked: { label: 'Action needed', help: 'Some items could not be calculated. See the details on the period page.' },
+  preview_only: { label: 'Preview only', help: 'The calculation is done, but a factor could not be verified, so it is not shown to guests.' },
+  calculated: { label: 'Calculated', help: 'The result is ready. After review it can be published to the guest screen.' },
+  published: { label: 'Live', help: 'The contribution on the guest screen is based on this measurement.' },
+};
+
+export function periodStatusView(status: PeriodStatus, locale: Locale = 'tr'): StatusView {
+  return locale === 'en' ? { ...PERIOD[status], ...PERIOD_EN[status] } : PERIOD[status];
 }
 
 /** Tek bir tüketim kaydının gönderim durumu. */
@@ -115,8 +129,16 @@ const RECORD: Record<RecordStatus, StatusView> = {
   },
 };
 
-export function recordStatusView(status: RecordStatus): StatusView {
-  return RECORD[status];
+const RECORD_EN: Record<RecordStatus, Pick<StatusView, 'label' | 'help'>> = {
+  sending: { label: 'Sending', help: 'The record is being sent.' },
+  pending_approval: { label: 'Awaiting approval', help: 'The record was received and is awaiting approval.' },
+  approved: { label: 'Approved', help: 'The record is included in the calculation.' },
+  rejected: { label: 'Not accepted', help: 'The record was not accepted; the reason is shown next to it. Correct it and send it again.' },
+  outcome_unknown: { label: 'Outcome unknown', help: 'The connection dropped before a response. Re-sending the same record is safe; no duplicate is created.' },
+};
+
+export function recordStatusView(status: RecordStatus, locale: Locale = 'tr'): StatusView {
+  return locale === 'en' ? { ...RECORD[status], ...RECORD_EN[status] } : RECORD[status];
 }
 
 /**
@@ -131,8 +153,8 @@ export function canResend(status: RecordStatus): boolean {
 
 // --- Biçimlendirme (tr-TR) ---------------------------------------------------
 
-const nf = (digits: number) =>
-  new Intl.NumberFormat('tr-TR', {
+const nf = (digits: number, locale: Locale = 'tr') =>
+  new Intl.NumberFormat(intlLocale(locale), {
     minimumFractionDigits: digits,
     maximumFractionDigits: digits,
   });
@@ -141,15 +163,16 @@ const nf = (digits: number) =>
 export function formatNumber(
   value: number | null | undefined,
   digits = 0,
+  locale: Locale = 'tr',
 ): string | null {
   if (value === null || value === undefined || !Number.isFinite(value)) {
     return null;
   }
-  return nf(digits).format(value);
+  return nf(digits, locale).format(value);
 }
 
 /** kg → uygun birim: < 1000 kg ise kg, değilse t. */
-export function formatEmission(kg: number | null | undefined): {
+export function formatEmission(kg: number | null | undefined, locale: Locale = 'tr'): {
   value: string | null;
   unit: string;
 } {
@@ -157,13 +180,14 @@ export function formatEmission(kg: number | null | undefined): {
     return { value: null, unit: 'kg CO₂e' };
   }
   return Math.abs(kg) >= 1000
-    ? { value: formatNumber(kg / 1000, 2), unit: 't CO₂e' }
-    : { value: formatNumber(kg, 1), unit: 'kg CO₂e' };
+    ? { value: formatNumber(kg / 1000, 2, locale), unit: 't CO₂e' }
+    : { value: formatNumber(kg, 1, locale), unit: 'kg CO₂e' };
 }
 
-export function formatPercent(ratio: number | null | undefined, digits = 0): string | null {
-  const v = formatNumber(ratio === null || ratio === undefined ? null : ratio * 100, digits);
-  return v === null ? null : `%${v}`;
+export function formatPercent(ratio: number | null | undefined, digits = 0, locale: Locale = 'tr'): string | null {
+  const v = formatNumber(ratio === null || ratio === undefined ? null : ratio * 100, digits, locale);
+  if (v === null) return null;
+  return locale === 'en' ? `${v}%` : `%${v}`;
 }
 
 const MONTHS = [
@@ -171,13 +195,20 @@ const MONTHS = [
   'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık',
 ];
 
-/** "2026-10" → "Ekim 2026"; geçersizse girdi aynen döner. */
-export function formatPeriod(period: string): string {
+const MONTHS_EN = [
+  'January', 'February', 'March', 'April', 'May', 'June',
+  'July', 'August', 'September', 'October', 'November', 'December',
+];
+
+/** "2026-10" → "Ekim 2026" / "October 2026"; geçersizse girdi aynen döner. */
+export function formatPeriod(period: string, locale: Locale = 'tr'): string {
   const m = /^(\d{4})-(0[1-9]|1[0-2])$/.exec(period);
-  return m ? `${MONTHS[Number(m[2]) - 1]} ${m[1]}` : period;
+  const names = locale === 'en' ? MONTHS_EN : MONTHS;
+  return m ? `${names[Number(m[2]) - 1]} ${m[1]}` : period;
 }
 
-export function monthShort(period: string): string {
+export function monthShort(period: string, locale: Locale = 'tr'): string {
   const m = /^(\d{4})-(0[1-9]|1[0-2])$/.exec(period);
-  return m ? MONTHS[Number(m[2]) - 1].slice(0, 3) : period;
+  const names = locale === 'en' ? MONTHS_EN : MONTHS;
+  return m ? names[Number(m[2]) - 1].slice(0, 3) : period;
 }

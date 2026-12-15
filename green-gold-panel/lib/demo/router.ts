@@ -26,6 +26,34 @@ import {
   resolveDemoRange,
   todayYmd,
 } from './dataset';
+import { getLocale } from '../i18n/server';
+
+/** Demo veri setindeki Türkçe adların İngilizce karşılıkları (yalnız /en). */
+const DEMO_EN: Record<string, string> = {
+  'Demo Otel (temsili)': 'Demo Hotel (illustrative)',
+  'Şebeke elektriği': 'Grid electricity',
+  'Şebeke elektriği (Türkiye)': 'Grid electricity (Türkiye)',
+  'Isınma amaçlı doğalgaz': 'Natural gas for heating',
+  'Doğalgaz yakma': 'Natural gas combustion',
+  'Jeneratör dizel': 'Generator diesel',
+  'Dizel yakma': 'Diesel combustion',
+  'LPG (mutfak)': 'LPG (kitchen)',
+  'Araçlar': 'Vehicles',
+  'Fatura': 'Invoice',
+  'GreenGold Stay envanteri': 'GreenGold Stay inventory',
+  'Faktör tesisin ülkesine ait.': 'The factor belongs to the property’s country.',
+  'Ülkeden bağımsız faktör.': 'Country-independent factor.',
+  'Kapsam 1 ve 2; WTT (Kapsam 3 kat. 3) dahil değil': 'Scopes 1 and 2; WTT (Scope 3 cat. 3) not included',
+};
+
+function translateDemo(value: unknown): unknown {
+  if (typeof value === 'string') return DEMO_EN[value] ?? value;
+  if (Array.isArray(value)) return value.map(translateDemo);
+  if (value && typeof value === 'object') {
+    return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, translateDemo(v)]));
+  }
+  return value;
+}
 
 interface Envelope<T> {
   success: boolean;
@@ -105,7 +133,9 @@ export async function demoGet<T>(base: string, path: string, token: string): Pro
   if (!isDemoHotel(hotel.data)) return null;
   const r = demoResolve(path);
   if (!r.found) return null;
-  return r.data === null ? { data: null, error: 'Kayıt bulunamadı.' } : { data: r.data as T, error: null };
+  const locale = await getLocale();
+  if (r.data === null) return { data: null, error: locale === 'en' ? 'Record not found.' : 'Kayıt bulunamadı.' };
+  return { data: (locale === 'en' ? translateDemo(r.data) : r.data) as T, error: null };
 }
 
 /** demoData + sürüm uçları (tek giriş noktası). */

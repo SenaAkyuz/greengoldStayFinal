@@ -1,8 +1,10 @@
 'use client';
 import { useEffect } from 'react';
 import { createClient } from '@/lib/supabase/client';
+import { useLocalizedHref } from '@/lib/i18n/client';
 
 export function SessionGuard({ userId }: { userId: string }) {
+  const href = useLocalizedHref();
   useEffect(() => {
     const supabase = createClient();
     let leaving = false;
@@ -10,7 +12,7 @@ export function SessionGuard({ userId }: { userId: string }) {
       if (leaving || nextId === userId) return;
       leaving = true;
       try { sessionStorage.removeItem('greengold_demo_carbon_preview'); } catch {}
-      window.location.replace(nextId ? '/' : '/login');
+      window.location.replace(href(nextId ? '/' : '/login'));
     };
     const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
       checkIdentity(session?.user.id);
@@ -33,6 +35,6 @@ export function SessionGuard({ userId }: { userId: string }) {
       window.removeEventListener('pageshow', onPageShow);
       document.removeEventListener('visibilitychange', onVisible);
     };
-  }, [userId]);
+  }, [userId, href]);
   return null;
 }

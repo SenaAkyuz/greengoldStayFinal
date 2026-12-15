@@ -1,4 +1,4 @@
-import { redirect } from 'next/navigation';
+import { localizedRedirect } from './i18n/server';
 import { createClient } from './supabase/server';
 
 // Korunan sayfaların ortak giriş kontrolü: getUser() oturumu sunucuda doğrular,
@@ -9,13 +9,13 @@ export async function requireAccessToken(): Promise<string> {
   const {
     data: { user },
   } = await supabase.auth.getUser();
-  if (!user) redirect('/login');
+  if (!user) return localizedRedirect('/login');
 
   const {
     data: { session },
   } = await supabase.auth.getSession();
   const token = session?.access_token;
-  if (!token) redirect('/login');
+  if (!token) return localizedRedirect('/login');
 
   return token;
 }

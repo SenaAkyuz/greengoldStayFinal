@@ -1,6 +1,8 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { useLocale } from '@/lib/i18n/client';
+import { tx } from '@/lib/i18n/locale';
 
 // Dev'de widget bundle panel public'ten servis edilir; prod'da CDN adresi verilir.
 const WIDGET_SRC =
@@ -46,6 +48,7 @@ export function GuestDemoWidget({
   allowStoredPreview,
   fixedPreview,
   initialNights = 1,
+  initialLang,
 }: {
   publicKey: string;
   apiBase: string;
@@ -53,12 +56,16 @@ export function GuestDemoWidget({
   /** Demo senaryosu: temsili gecelik değerler (yalnız önizleme; veritabanına dokunmaz). */
   fixedPreview?: PreviewOverride | null;
   initialNights?: number;
+  /** Widget önizlemesinin ilk dili (verilmezse sitenin dili). */
+  initialLang?: 'tr' | 'en';
 }) {
+  const locale = useLocale();
+  const t = (tr: string, en: string) => tx(locale, tr, en);
   const hostRef = useRef<HTMLDivElement>(null);
   const elRef = useRef<HTMLElement | null>(null);
   const [nights, setNights] = useState(initialNights);
   const [rooms, setRooms] = useState(1);
-  const [lang, setLang] = useState<'tr' | 'en'>('tr');
+  const [lang, setLang] = useState<'tr' | 'en'>(initialLang ?? locale);
   const [loadState, setLoadState] = useState<LoadState>('loading');
   const rawPreview = useSyncExternalStore(subscribePreview, readPreview, readServerPreview);
   const storedPreview = useMemo(() => parsePreview(rawPreview), [rawPreview]);
@@ -161,15 +168,15 @@ export function GuestDemoWidget({
     <div className="mt-7 grid gap-6 xl:grid-cols-[230px_1fr]">
       {/* Kontroller */}
       <div className="gg-card h-fit p-5">
-        <div className="text-[10px] font-bold uppercase tracking-[0.15em] text-[var(--ds-palette-pine-600)]">Önizleme kontrolleri</div>
-        <h2 className="mt-2 font-sans tracking-tight text-xl font-medium text-[var(--ds-color-heading)]">Önizleme ayarları</h2>
+        <div className="text-[10px] font-bold uppercase tracking-[0.15em] text-[var(--ds-palette-pine-600)]">{t('Önizleme kontrolleri', 'Preview controls')}</div>
+        <h2 className="mt-2 font-sans tracking-tight text-xl font-medium text-[var(--ds-color-heading)]">{t('Önizleme ayarları', 'Preview settings')}</h2>
 
         <div className="mt-4">
           <label
             htmlFor="demo-nights"
             className="mb-1.5 block text-sm font-medium text-neutral-700"
           >
-            Gece sayısı
+            {t('Gece sayısı', 'Nights')}
           </label>
           <input
             id="demo-nights"
@@ -189,7 +196,7 @@ export function GuestDemoWidget({
             htmlFor="demo-rooms"
             className="mb-1.5 block text-sm font-medium text-neutral-700"
           >
-            Oda sayısı
+            {t('Oda sayısı', 'Rooms')}
           </label>
           <input
             id="demo-rooms"
@@ -206,7 +213,7 @@ export function GuestDemoWidget({
 
         <div className="mt-4">
           <span className="mb-1.5 block text-sm font-medium text-neutral-700">
-            Dil
+            {t('Dil', 'Language')}
           </span>
           <div className="inline-flex rounded-lg border border-neutral-300 p-0.5">
             {(['tr', 'en'] as const).map((l) => (
@@ -274,25 +281,24 @@ export function GuestDemoWidget({
                 className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-5 text-center"
               >
                 <p className="text-sm font-semibold text-amber-900">
-                  Önizleme yüklenemedi
+                  {t('Önizleme yüklenemedi', 'The preview could not be loaded')}
                 </p>
                 <p className="mx-auto mt-1 max-w-sm text-xs leading-relaxed text-amber-800">
-                  Widget dosyasına ulaşılamadı. Bağlantınızı kontrol edip tekrar
-                  deneyebilirsiniz.
+                  {t('Widget dosyasına ulaşılamadı. Bağlantınızı kontrol edip tekrar deneyebilirsiniz.', 'The widget file could not be reached. Check your connection and try again.')}
                 </p>
                 <button
                   type="button"
                   onClick={retry}
                   className="mt-4 inline-flex min-h-[44px] items-center rounded-lg bg-[var(--ds-palette-pine-700)] px-5 text-sm font-semibold text-white transition hover:bg-[var(--ds-color-heading)] focus:outline-none focus:ring-2 focus:ring-[var(--ds-color-data-1)]/40"
                 >
-                  Yeniden dene
+                  {t('Yeniden dene', 'Try again')}
                 </button>
               </div>
             ) : (
               <>
                 {loadState === 'loading' && (
                   <p className="px-1 py-2 text-xs text-[var(--ds-color-text-muted)]" role="status">
-                    Önizleme yükleniyor…
+                    {t('Önizleme yükleniyor…', 'Loading preview…')}
                   </p>
                 )}
                 <div ref={hostRef} />
@@ -309,7 +315,7 @@ export function GuestDemoWidget({
             <div className="mt-3 h-11 rounded-lg bg-[var(--ds-color-border)]" />
           </div>
           <p className="mt-2 max-w-2xl text-[11px] text-[var(--ds-palette-rule-300)]">
-            Yukarıdaki ödeme alanları temsilidir; bu sayfada ödeme alınmaz.
+            {BOOKING_FRAME[lang].paymentNote}
           </p>
         </div>
       </div>
@@ -318,7 +324,7 @@ export function GuestDemoWidget({
 }
 
 // Temsili rezervasyon kabuğunun metinleri — widget dili seçilince kabuk da
-// aynı dilde görünür (UX-4.6). Panel açıklamaları (otel yöneticisine) Türkçe kalır.
+// aynı dilde görünür (UX-4.6). Panel açıklamaları sitenin diline göre.
 export const BOOKING_FRAME = {
   tr: {
     hotel: 'OTELİNİZ',
@@ -333,6 +339,7 @@ export const BOOKING_FRAME = {
     navLabel: 'Temsili rezervasyon adımları',
     current: '(bulunduğunuz adım)',
     done: '(tamamlandı)',
+    paymentNote: 'Yukarıdaki ödeme alanları temsilidir; bu sayfada ödeme alınmaz.',
   },
   en: {
     hotel: 'YOUR HOTEL',
@@ -348,6 +355,7 @@ export const BOOKING_FRAME = {
     navLabel: 'Sample booking steps',
     current: '(current step)',
     done: '(completed)',
+    paymentNote: 'The payment fields above are illustrative; no payment is taken on this page.',
   },
 } as const;
 

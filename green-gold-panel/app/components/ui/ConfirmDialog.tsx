@@ -1,5 +1,6 @@
 'use client';
 import { useEffect, useId, useRef, type ReactNode } from 'react';
+import { useLocale } from '@/lib/i18n/client';
 import { Button } from './Button';
 import styles from './ConfirmDialog.module.css';
 
@@ -12,7 +13,7 @@ export function ConfirmDialog({
   title,
   children,
   confirmLabel,
-  cancelLabel = 'Vazgeç',
+  cancelLabel,
   tone = 'primary',
   busy = false,
   onConfirm,
@@ -28,6 +29,7 @@ export function ConfirmDialog({
   onConfirm: () => void;
   onCancel: () => void;
 }) {
+  const locale = useLocale();
   const ref = useRef<HTMLDialogElement>(null);
   const titleId = useId();
   const bodyId = useId();
@@ -61,13 +63,13 @@ export function ConfirmDialog({
         )}
         <div className={styles.footer}>
           <Button variant="secondary" onClick={onCancel} disabled={busy}>
-            {cancelLabel}
+            {cancelLabel ?? (locale === 'en' ? 'Cancel' : 'Vazgeç')}
           </Button>
           <Button
             variant={tone === 'danger' ? 'danger' : 'primary'}
             onClick={onConfirm}
             loading={busy}
-            loadingLabel="İşleniyor…"
+            loadingLabel={locale === 'en' ? 'Processing…' : 'İşleniyor…'}
           >
             {confirmLabel}
           </Button>

@@ -8,6 +8,8 @@ import type {
   ProviderUnit,
 } from '@/lib/api';
 import { liveSource, type CarbonEntrySource } from './carbon-entry-source';
+import { useLocale } from '@/lib/i18n/client';
+import { intlLocale, tx } from '@/lib/i18n/locale';
 
 /**
  * 3pmetrics veri girişi — otel emisyon verisini (fatura/sayaç miktarları) bu
@@ -43,6 +45,14 @@ const STATUS_TEXT: Record<CarbonEntry['status'], string> = {
   failed: '3pmetrics kabul etmedi',
   outcome_unknown: 'Sonucu belirsiz',
   deleted_in_provider: "3pmetrics'ten silindi",
+};
+
+const STATUS_TEXT_EN: Record<CarbonEntry['status'], string> = {
+  sending: 'Sending',
+  sent: 'Sent to 3pmetrics',
+  failed: 'Rejected by 3pmetrics',
+  outcome_unknown: 'Outcome unknown',
+  deleted_in_provider: 'Deleted in 3pmetrics',
 };
 
 const STATUS_CLASS: Record<CarbonEntry['status'], string> = {
@@ -105,6 +115,8 @@ function AirportPicker({
   disabled: boolean;
   source: CarbonEntrySource;
 }) {
+  const locale = useLocale();
+  const t = (tr: string, en: string) => tx(locale, tr, en);
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<Airport[]>([]);
   const [error, setError] = useState('');
@@ -114,16 +126,16 @@ function AirportPicker({
     startTransition(async () => {
       setError('');
       if (query.trim().length < 2) {
-        setError('En az 2 karakter girin.');
+        setError(t('En az 2 karakter girin.', 'Enter at least 2 characters.'));
         return;
       }
       const res = await source.findAirports(query.trim());
       if (res.error || !res.data) {
-        setError(res.error ?? 'Havalimanı aranamadı.');
+        setError(res.error ?? t('Havalimanı aranamadı.', 'The airport search failed.'));
         return;
       }
       setResults(res.data);
-      if (res.data.length === 0) setError('Sonuç bulunamadı.');
+      if (res.data.length === 0) setError(t('Sonuç bulunamadı.', 'No results found.'));
     });
 
   return (
@@ -140,7 +152,7 @@ function AirportPicker({
             onClick={() => onChange('')}
             disabled={disabled}
           >
-            Değiştir
+            {t('Değiştir', 'Change')}
           </button>
         </div>
       ) : (
@@ -148,7 +160,7 @@ function AirportPicker({
           <div className="mt-1.5 flex gap-2">
             <input
               className={inputClass + ' mt-0'}
-              placeholder="Şehir veya kod (ör. ist)"
+              placeholder={t('Şehir veya kod (ör. ist)', 'City or code (e.g. lhr)')}
               value={query}
               disabled={disabled}
               onKeyDown={(e) => {
@@ -165,7 +177,7 @@ function AirportPicker({
               onClick={search}
               disabled={disabled || pending}
             >
-              {pending ? 'Aranıyor…' : 'Ara'}
+              {pending ? t('Aranıyor…', 'Searching…') : t('Ara', 'Search')}
             </button>
           </div>
           {results.length > 0 && (
@@ -205,6 +217,8 @@ function EntryRow({
   onChanged: (entry: CarbonEntry) => void;
   source: CarbonEntrySource;
 }) {
+  const locale = useLocale();
+  const t = (tr: string, en: string) => tx(locale, tr, en);
   const [error, setError] = useState('');
   const [pending, startTransition] = useTransition();
 
@@ -212,7 +226,7 @@ function EntryRow({
     if (!file) return;
     setError('');
     if (file.size > MAX_DOCUMENT_BYTES) {
-      setError('Belge en fazla 4 MB olabilir.');
+      setError(t('Belge en fazla 4 MB olabilir.', 'Documents can be up to 4 MB.'));
       return;
     }
     startTransition(async () => {
@@ -220,7 +234,7 @@ function EntryRow({
       form.append('file', file, file.name);
       const res = await source.attach(entry.id, form);
       if (res.error || !res.data) {
-        setError(res.error ?? 'Belge yüklenemedi.');
+        setError(res.error ?? t('Belge yüklenemedi.', 'The document could not be uploaded.'));
         return;
       }
       onChanged(res.data);
@@ -230,7 +244,7 @@ function EntryRow({
   const markDeleted = () => {
     if (
       !window.confirm(
-        "Bu kaydı 3pmetrics arayüzünden sildiyseniz onaylayın. Bu işlem 3pmetrics'te bir şey silmez; yalnızca listenizi günceller.",
+        t("Bu kaydı 3pmetrics arayüzünden sildiyseniz onaylayın. Bu işlem 3pmetrics'te bir şey silmez; yalnızca listenizi günceller.", 'Confirm only if you have already deleted this record in 3pmetrics. This does not delete anything in 3pmetrics; it only updates your list.'),
       )
     ) {
       return;
@@ -238,7 +252,7 @@ function EntryRow({
     startTransition(async () => {
       const res = await source.markDeleted(entry.id);
       if (res.error || !res.data) {
-        setError(res.error ?? 'Kayıt güncellenemedi.');
+        setError(res.error ?? t('Kayıt güncellenemedi.', 'The record could not be updated.'));
         return;
       }
       onChanged(res.data);
@@ -247,7 +261,7 @@ function EntryRow({
 
   const amount = entry.flight
     ? `${entry.flight.departureIata} → ${entry.flight.arrivalIata} (${entry.flight.passengerOrFlightName})`
-    : `${entry.value?.toLocaleString('tr-TR') ?? '—'} ${entry.system_option?.label ?? ''}`;
+    : `${entry.value?.toLocaleString(intlLocale(locale)) ?? '—'} ${entry.system_option?.label ?? ''}`;
 
   return (
     <li className="py-3">
@@ -268,7 +282,7 @@ function EntryRow({
           <p className="mt-0.5 text-sm text-neutral-700">{amount}</p>
           {entry.documents.length > 0 && (
             <p className="mt-0.5 text-xs text-neutral-500">
-              Belgeler: {entry.documents.map((d) => d.file_name).join(', ')}
+              {t('Belgeler:', 'Documents:')} {entry.documents.map((d) => d.file_name).join(', ')}
             </p>
           )}
         </div>
@@ -276,8 +290,8 @@ function EntryRow({
           className={`rounded-full px-3 py-1 text-xs font-medium ${STATUS_CLASS[entry.status]}`}
         >
           {source.sample && entry.status === 'sent'
-            ? 'Örnek kayıt · gönderilmedi'
-            : STATUS_TEXT[entry.status]}
+            ? t('Örnek kayıt · gönderilmedi', 'Sample record · not sent')
+            : (locale === 'en' ? STATUS_TEXT_EN : STATUS_TEXT)[entry.status]}
           {!source.sample &&
           entry.status === 'sent' &&
           entry.reply_id !== null
@@ -287,8 +301,7 @@ function EntryRow({
       </div>
       {entry.status === 'outcome_unknown' && (
         <p className="mt-1 text-xs text-amber-700">
-          3pmetrics&apos;ten yanıt alınamadı; kayıt oluşmuş olabilir. Tekrar
-          girmeden önce 3pmetrics hesabınızdan kontrol edin.
+          {t('3pmetrics’ten yanıt alınamadı; kayıt oluşmuş olabilir. Tekrar girmeden önce 3pmetrics hesabınızdan kontrol edin.', '3pmetrics did not respond, so the record may already have been created. Check your 3pmetrics account before entering it again.')}
         </p>
       )}
       {(entry.status === 'sent' || entry.status === 'outcome_unknown') && (
@@ -297,7 +310,7 @@ function EntryRow({
             <label
               className={`${secondaryButtonClass} cursor-pointer ${locked || pending ? 'pointer-events-none opacity-50' : ''}`}
             >
-              {pending ? 'İşleniyor…' : 'Belge ekle (fatura vb.)'}
+              {pending ? t('İşleniyor…', 'Processing…') : t('Belge ekle (fatura vb.)', 'Attach a document (e.g. invoice)')}
               <input
                 type="file"
                 className="sr-only"
@@ -316,7 +329,7 @@ function EntryRow({
             onClick={markDeleted}
             disabled={locked || pending}
           >
-            3pmetrics&apos;ten sildim
+            {t('3pmetrics’ten sildim', 'I deleted it in 3pmetrics')}
           </button>
         </div>
       )}
@@ -339,6 +352,8 @@ export function CarbonDataEntry({
   /** Varsayılan gerçek kaynak; örnek akışta hiçbir şey gönderilmez. */
   source?: CarbonEntrySource;
 }) {
+  const locale = useLocale();
+  const t = (tr: string, en: string) => tx(locale, tr, en);
   const [units, setUnits] = useState<ProviderUnit[] | null>(null);
   const [unitId, setUnitId] = useState('');
   const [resources, setResources] = useState<EmissionResource[] | null>(null);
@@ -380,12 +395,12 @@ export function CarbonDataEntry({
     startTransition(async () => {
       const res = await source.loadResources(id);
       if (res.error || !res.data) {
-        setError(res.error ?? 'Emisyon kaynakları alınamadı.');
+        setError(res.error ?? tx(locale, 'Emisyon kaynakları alınamadı.', 'Emission sources could not be loaded.'));
         return;
       }
       setResources(res.data);
     });
-  }, [source]);
+  }, [source, locale]);
 
   useEffect(() => {
     startTransition(async () => {
@@ -394,7 +409,7 @@ export function CarbonDataEntry({
         refreshEntries(),
       ]);
       if (unitRes.error || !unitRes.data) {
-        setError(unitRes.error ?? '3pmetrics birimleri alınamadı.');
+        setError(unitRes.error ?? tx(locale, '3pmetrics birimleri alınamadı.', '3pmetrics units could not be loaded.'));
         setUnits([]);
         return;
       }
@@ -403,7 +418,7 @@ export function CarbonDataEntry({
         selectUnit(unitRes.data[0].externalUnitId);
       }
     });
-  }, [refreshEntries, selectUnit, source]);
+  }, [refreshEntries, selectUnit, source, locale]);
 
   const resetForm = () => {
     setDraft(emptyDraft());
@@ -418,11 +433,11 @@ export function CarbonDataEntry({
     setMessage('');
     setDuplicateWarning('');
     if (!resource || !unitId) {
-      setError('Birim ve emisyon kaynağı seçin.');
+      setError(t('Birim ve emisyon kaynağı seçin.', 'Select a unit and an emission source.'));
       return;
     }
     if (!draft.date || draft.date > today()) {
-      setError('Geçerli bir tarih seçin (ileri tarih olamaz).');
+      setError(t('Geçerli bir tarih seçin (ileri tarih olamaz).', 'Select a valid date (future dates are not allowed).'));
       return;
     }
     const input: CarbonEntryInput = {
@@ -434,11 +449,11 @@ export function CarbonDataEntry({
     };
     if (isFlight) {
       if (!draft.flightName.trim() || !draft.departure || !draft.arrival) {
-        setError('Uçuş kodu, kalkış ve varış havalimanını girin.');
+        setError(t('Uçuş kodu, kalkış ve varış havalimanını girin.', 'Enter the flight number and the departure and arrival airports.'));
         return;
       }
       if (draft.departure === draft.arrival) {
-        setError('Kalkış ve varış havalimanı aynı olamaz.');
+        setError(t('Kalkış ve varış havalimanı aynı olamaz.', 'The departure and arrival airports cannot be the same.'));
         return;
       }
       input.flight_name = draft.flightName.trim();
@@ -447,7 +462,7 @@ export function CarbonDataEntry({
     } else {
       const amount = normalizeAmount(draft.value);
       if (!amount) {
-        setError('Miktar sıfırdan büyük bir sayı olmalı.');
+        setError(t('Miktar sıfırdan büyük bir sayı olmalı.', 'The amount must be a number greater than zero.'));
         return;
       }
       input.value = amount;
@@ -455,7 +470,7 @@ export function CarbonDataEntry({
     if (resource.systemOptions) {
       if (!draft.systemOption) {
         setError(
-          `${resource.systemOptions.description || 'Seçenek'} seçilmeli.`,
+          locale === 'en' ? `Select a value for ${resource.systemOptions.description || 'Option'}.` : `${resource.systemOptions.description || t('Seçenek', 'Option')} seçilmeli.`,
         );
         return;
       }
@@ -482,16 +497,16 @@ export function CarbonDataEntry({
           setDuplicateWarning(res.error ?? '');
           return;
         }
-        setError(res.error ?? 'Kayıt gönderilemedi.');
+        setError(res.error ?? t('Kayıt gönderilemedi.', 'The record could not be sent.'));
         await refreshEntries();
         return;
       }
       setMessage(
         res.data.replayed
-          ? 'Bu kayıt zaten gönderilmişti; ikinci kez gönderilmedi.'
+          ? t('Bu kayıt zaten gönderilmişti; ikinci kez gönderilmedi.', 'This record had already been sent, so it was not sent again.')
           : source.sample
-            ? 'Örnek kayıt listeye eklendi (3pmetrics\'e gönderilmedi). Gerçek kullanımda kayıt 3pmetrics\'e gider ve bir kayıt numarası alır.'
-            : `Kayıt 3pmetrics'e gönderildi (no ${res.data.entry.reply_id}). İsterseniz aşağıdan belge ekleyebilirsiniz.`,
+            ? t('Örnek kayıt listeye eklendi (3pmetrics’e gönderilmedi). Gerçek kullanımda kayıt 3pmetrics’e gider ve bir kayıt numarası alır.', 'The sample record was added to the list (it was not sent to 3pmetrics). In real use, the record goes to 3pmetrics and receives a record number.')
+            : locale === 'en' ? `Record sent to 3pmetrics (no. ${res.data.entry.reply_id}). You can attach a document below if you like.` : `Kayıt 3pmetrics'e gönderildi (no ${res.data.entry.reply_id}). İsterseniz aşağıdan belge ekleyebilirsiniz.`,
       );
       resetForm();
       await refreshEntries();
@@ -510,25 +525,22 @@ export function CarbonDataEntry({
     <div className="space-y-6">
       {source.sample && (
         <p className="rounded-lg border border-sky-200 bg-sky-50 px-3 py-2 text-xs text-sky-900">
-          Örnek akış: tesis ve emisyon kaynakları örnek veridir. Bu ekrandan
-          hiçbir kayıt 3pmetrics&apos;e gönderilmez.
+          {t('Örnek akış: tesis ve emisyon kaynakları örnek veridir. Bu ekrandan hiçbir kayıt 3pmetrics’e gönderilmez.', 'Sample flow: the property and emission sources are sample data. Nothing on this screen is sent to 3pmetrics.')}
         </p>
       )}
       {!source.sample && environment === 'sandbox' && (
         <p className="rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800">
-          Test ortamı: kayıtlar 3pmetrics test hesabına gider.
+          {t('Test ortamı: kayıtlar 3pmetrics test hesabına gider.', 'Test environment: records go to the 3pmetrics test account.')}
         </p>
       )}
 
       {units !== null && units.length === 0 && !error && (
         <div className="rounded-xl border border-[var(--ds-color-border)] bg-[var(--ds-color-bg-soft)] p-4 text-sm text-neutral-600">
           <p className="font-semibold text-[var(--ds-color-heading)]">
-            3pmetrics hesabınızda henüz tesis tanımlı değil
+            {t('3pmetrics hesabınızda henüz tesis tanımlı değil', 'No property has been set up in your 3pmetrics account yet')}
           </p>
           <p className="mt-2">
-            Veri girebilmek için tesisinizin 3pmetrics hesabınızda bir birim
-            olarak tanımlanması gerekir. Birimler 3pmetrics arayüzünden
-            oluşturulur; tanımlandıktan sonra bu ekranı yenileyin.
+            {t('Veri girebilmek için tesisinizin 3pmetrics hesabınızda bir birim olarak tanımlanması gerekir. Birimler 3pmetrics arayüzünden oluşturulur; tanımlandıktan sonra bu ekranı yenileyin.', 'To enter data, your property needs to be set up as a unit in your 3pmetrics account. Units are created in 3pmetrics; refresh this page once yours is set up.')}
           </p>
         </div>
       )}
@@ -542,7 +554,7 @@ export function CarbonDataEntry({
               value={unitId}
               onChange={(e) => selectUnit(e.target.value)}
             >
-              <option value="">Seçin</option>
+              <option value="">{t('Seçin', 'Select')}</option>
               {units.map((unit) => (
                 <option key={unit.externalUnitId} value={unit.externalUnitId}>
                   {unit.name}
@@ -553,7 +565,7 @@ export function CarbonDataEntry({
           </label>
 
           <label className="block text-sm font-medium text-neutral-700">
-            Emisyon kaynağı
+            {t('Emisyon kaynağı', 'Emission source')}
             <select
               className={inputClass}
               value={resourceSlug}
@@ -567,7 +579,7 @@ export function CarbonDataEntry({
               }}
             >
               <option value="">
-                {unitId && !resources ? 'Yükleniyor…' : 'Seçin'}
+                {unitId && !resources ? t('Yükleniyor…', 'Loading…') : t('Seçin', 'Select')}
               </option>
               {(resources ?? []).map((r) => (
                 <option key={r.slug} value={r.slug}>
@@ -578,7 +590,7 @@ export function CarbonDataEntry({
             </select>
             {resources?.length === 0 && (
               <span className="mt-1 block text-xs font-normal text-amber-700">
-                Bu birim için 3pmetrics&apos;te tanımlı emisyon kaynağı yok.
+                {t('Bu birim için 3pmetrics’te tanımlı emisyon kaynağı yok.', 'No emission sources are set up in 3pmetrics for this unit.')}
               </span>
             )}
           </label>
@@ -593,7 +605,7 @@ export function CarbonDataEntry({
               )}
               {resource.ghgScope?.name && (
                 <p className="mt-1 text-xs text-neutral-500">
-                  GHG kapsamı: {resource.ghgScope.name}
+                  {t('GHG kapsamı:', 'GHG scope:')} {resource.ghgScope.name}
                 </p>
               )}
             </div>
@@ -601,15 +613,14 @@ export function CarbonDataEntry({
 
           {unsupportedMode && (
             <p className="text-sm text-amber-700 sm:col-span-2">
-              Bu kaynağın veri biçimi panelde henüz desteklenmiyor; bu kaynak
-              için veriyi 3pmetrics üzerinden girin.
+              {t('Bu kaynağın veri biçimi panelde henüz desteklenmiyor; bu kaynak için veriyi 3pmetrics üzerinden girin.', 'The dashboard does not support this source’s data format yet. Enter data for this source directly in 3pmetrics.')}
             </p>
           )}
 
           {resource && !unsupportedMode && (
             <>
               <label className="block text-sm font-medium text-neutral-700">
-                {isFlight ? 'Uçuş tarihi' : 'Tarih (fatura/dönem tarihi)'}
+                {isFlight ? t('Uçuş tarihi', 'Flight date') : t('Tarih (fatura/dönem tarihi)', 'Date (invoice or period date)')}
                 <input
                   className={inputClass}
                   type="date"
@@ -625,10 +636,10 @@ export function CarbonDataEntry({
               {isFlight ? (
                 <>
                   <label className="block text-sm font-medium text-neutral-700">
-                    Uçuş kodu
+                    {t('Uçuş kodu', 'Flight number')}
                     <input
                       className={inputClass}
-                      placeholder="ör. TK 1983"
+                      placeholder={t('ör. TK 1983', 'e.g. TK 1983')}
                       maxLength={120}
                       value={draft.flightName}
                       onKeyDown={stopEnter}
@@ -637,12 +648,11 @@ export function CarbonDataEntry({
                       }
                     />
                     <span className="mt-1 block text-xs font-normal text-neutral-500">
-                      3pmetrics yolcu adı da kabul eder; kişisel veri
-                      paylaşmamak için uçuş kodunu girmeniz önerilir.
+                      {t('3pmetrics yolcu adı da kabul eder; kişisel veri paylaşmamak için uçuş kodunu girmeniz önerilir.', '3pmetrics also accepts a passenger name, but we recommend entering the flight number so no personal data is shared.')}
                     </span>
                   </label>
                   <AirportPicker
-                    label="Kalkış havalimanı"
+                    label={t('Kalkış havalimanı', 'Departure airport')}
                     value={draft.departure}
                     disabled={formLocked}
                     source={source}
@@ -651,7 +661,7 @@ export function CarbonDataEntry({
                     }
                   />
                   <AirportPicker
-                    label="Varış havalimanı"
+                    label={t('Varış havalimanı', 'Arrival airport')}
                     value={draft.arrival}
                     disabled={formLocked}
                     source={source}
@@ -666,7 +676,7 @@ export function CarbonDataEntry({
                   <input
                     className={inputClass}
                     inputMode="decimal"
-                    placeholder="ör. 15000"
+                    placeholder={t('ör. 15000', 'e.g. 15000')}
                     value={draft.value}
                     onKeyDown={stopEnter}
                     onChange={(e) =>
@@ -678,7 +688,7 @@ export function CarbonDataEntry({
 
               {resource.systemOptions && (
                 <label className="block text-sm font-medium text-neutral-700">
-                  {resource.systemOptions.description || 'Seçenek'}
+                  {resource.systemOptions.description || t('Seçenek', 'Option')}
                   <select
                     className={inputClass}
                     value={draft.systemOption}
@@ -686,7 +696,7 @@ export function CarbonDataEntry({
                       setDraft((d) => ({ ...d, systemOption: e.target.value }))
                     }
                   >
-                    <option value="">Seçin</option>
+                    <option value="">{t('Seçin', 'Select')}</option>
                     {resource.systemOptions.options.map((o) => (
                       <option key={o.value} value={o.value}>
                         {o.name}
@@ -698,9 +708,9 @@ export function CarbonDataEntry({
 
               {resource.userOptions && (
                 <label className="block text-sm font-medium text-neutral-700">
-                  {resource.userOptions.description || 'Ek seçenek'}{' '}
+                  {resource.userOptions.description || t('Ek seçenek', 'Additional option')}{' '}
                   <span className="font-normal text-neutral-500">
-                    (isteğe bağlı)
+                    {t('(isteğe bağlı)', '(optional)')}
                   </span>
                   <select
                     className={inputClass}
@@ -709,7 +719,7 @@ export function CarbonDataEntry({
                       setDraft((d) => ({ ...d, userOption: e.target.value }))
                     }
                   >
-                    <option value="">Seçilmedi</option>
+                    <option value="">{t('Seçilmedi', 'None')}</option>
                     {resource.userOptions.options.map((o) => (
                       <option key={o.value} value={o.value}>
                         {o.name}
@@ -737,18 +747,18 @@ export function CarbonDataEntry({
       {review && resource && (
         <div className="rounded-xl border border-amber-200 bg-amber-50/60 p-4 text-sm">
           <p className="font-semibold text-[var(--ds-color-heading)]">
-            3pmetrics&apos;e gönderilecek kayıt
+            {t('3pmetrics’e gönderilecek kayıt', 'Record to send to 3pmetrics')}
           </p>
           <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-neutral-700">
-            <dt className="text-neutral-500">Tesis</dt>
+            <dt className="text-neutral-500">{t('Tesis', 'Property')}</dt>
             <dd>{unitName}</dd>
-            <dt className="text-neutral-500">Kaynak</dt>
+            <dt className="text-neutral-500">{t('Kaynak', 'Source')}</dt>
             <dd>{resource.title}</dd>
-            <dt className="text-neutral-500">Tarih</dt>
+            <dt className="text-neutral-500">{t('Tarih', 'Date')}</dt>
             <dd>{review.date}</dd>
             {review.value !== undefined && (
               <>
-                <dt className="text-neutral-500">Miktar</dt>
+                <dt className="text-neutral-500">{t('Miktar', 'Amount')}</dt>
                 <dd>
                   {Number(review.value).toLocaleString('tr-TR')}{' '}
                   {optionName(
@@ -761,7 +771,7 @@ export function CarbonDataEntry({
             {review.value === undefined && review.system_option_value && (
               <>
                 <dt className="text-neutral-500">
-                  {resource.systemOptions?.description || 'Seçenek'}
+                  {resource.systemOptions?.description || t('Seçenek', 'Option')}
                 </dt>
                 <dd>
                   {optionName(
@@ -774,7 +784,7 @@ export function CarbonDataEntry({
             {review.user_option_value && (
               <>
                 <dt className="text-neutral-500">
-                  {resource.userOptions?.description || 'Ek seçenek'}
+                  {resource.userOptions?.description || t('Ek seçenek', 'Additional option')}
                 </dt>
                 <dd>
                   {optionName(resource.userOptions, review.user_option_value)}
@@ -783,7 +793,7 @@ export function CarbonDataEntry({
             )}
             {review.departure_iata && (
               <>
-                <dt className="text-neutral-500">Uçuş</dt>
+                <dt className="text-neutral-500">{t('Uçuş', 'Flight')}</dt>
                 <dd>
                   {review.flight_name} · {review.departure_iata} →{' '}
                   {review.arrival_iata}
@@ -800,9 +810,7 @@ export function CarbonDataEntry({
               onChange={(e) => setAcknowledged(e.target.checked)}
             />
             <span>
-              Bu kaydın 3pmetrics&apos;e gönderildikten sonra buradan
-              silinemeyeceğini, yanlışsa yalnızca 3pmetrics arayüzünden
-              silinebileceğini anlıyorum.
+              {t('Bu kaydın 3pmetrics’e gönderildikten sonra buradan silinemeyeceğini, yanlışsa yalnızca 3pmetrics arayüzünden silinebileceğini anlıyorum.', 'I understand that once this record is sent to 3pmetrics it cannot be deleted here, and that a wrong record can only be deleted in 3pmetrics.')}
             </span>
           </label>
           {duplicateWarning && (
@@ -816,12 +824,12 @@ export function CarbonDataEntry({
               onClick={() => send(duplicateWarning !== '')}
             >
               {pending
-                ? 'Gönderiliyor…'
+                ? t('Gönderiliyor…', 'Sending…')
                 : duplicateWarning
-                  ? 'Yine de gönder'
+                  ? t('Yine de gönder', 'Send anyway')
                   : source.sample
-                    ? 'Örnek olarak gönder'
-                    : "3pmetrics'e gönder"}
+                    ? t('Örnek olarak gönder', 'Send as a sample')
+                    : t("3pmetrics'e gönder", 'Send to 3pmetrics')}
             </button>
             <button
               type="button"
@@ -832,7 +840,7 @@ export function CarbonDataEntry({
                 setDuplicateWarning('');
               }}
             >
-              Düzenle
+              {t('Düzenle', 'Edit')}
             </button>
           </div>
         </div>
@@ -851,18 +859,17 @@ export function CarbonDataEntry({
 
       <div className="border-t border-neutral-100 pt-4">
         <h4 className="text-sm font-semibold text-[var(--ds-color-heading)]">
-          Gönderilen kayıtlar
+          {t('Gönderilen kayıtlar', 'Sent records')}
         </h4>
         <p className="mt-1 text-xs text-neutral-500">
-          Yanlış girilen bir kaydı 3pmetrics arayüzünden silebilirsiniz; sildikten
-          sonra burada &quot;3pmetrics&apos;ten sildim&quot; ile işaretleyin.
+          {t('Yanlış girilen bir kaydı 3pmetrics arayüzünden silebilirsiniz; sildikten sonra burada "3pmetrics’ten sildim" ile işaretleyin.', 'You can delete an incorrect record in 3pmetrics. Once you have, mark it here with “I deleted it in 3pmetrics”.')}
         </p>
         {!entriesReady ? (
           <p className="mt-3 text-sm text-neutral-500">
-            Kayıt listesi kurulum bekliyor.
+            {t('Kayıt listesi kurulum bekliyor.', 'The record list is not set up yet.')}
           </p>
         ) : entries.length === 0 ? (
-          <p className="mt-3 text-sm text-neutral-500">Henüz kayıt yok.</p>
+          <p className="mt-3 text-sm text-neutral-500">{t('Henüz kayıt yok.', 'No records yet.')}</p>
         ) : (
           <ul className="mt-2 divide-y divide-neutral-100">
             {entries.map((entry) => (

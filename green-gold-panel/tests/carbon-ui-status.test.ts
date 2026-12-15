@@ -23,7 +23,7 @@ describe('durum sözlüğü', () => {
     }
   });
   it('metinler teknik terim içermez', () => {
-    const all = [...PERIODS.map(periodStatusView), ...RECORDS.map(recordStatusView)]
+    const all = [...PERIODS.map((s) => periodStatusView(s)), ...RECORDS.map((s) => recordStatusView(s))]
       .map((v) => `${v.label} ${v.help}`)
       .join(' ');
     expect(all).not.toMatch(/external_id|api|endpoint|ConnectHub|pending_approval|422|409/i);

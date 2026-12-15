@@ -5,6 +5,8 @@ import { createClient } from '@/lib/supabase/server';
 import { connecthub, userMessage } from '@/lib/connecthub';
 import { profileToPayload, validateProfile, type ProfileInput } from '@/lib/carbon-ui/profile';
 import type { ProfileSaveState } from '../components/panel/profile-state';
+import { getLocale } from '@/lib/i18n/server';
+import { tx } from '@/lib/i18n/locale';
 
 /**
  * Tesis profilini kaydeder (PUT /dashboard/carbon-provider/connecthub/profile).
@@ -21,7 +23,9 @@ export async function saveFacilityProfile(
     data: { session },
   } = await supabase.auth.getSession();
   const token = session?.access_token;
-  if (!token) return { status: 'error', message: 'Oturum bulunamadı, tekrar giriş yapın.' };
+  const locale = await getLocale();
+  const t = (tr: string, en: string) => tx(locale, tr, en);
+  if (!token) return { status: 'error', message: t('Oturum bulunamadı, tekrar giriş yapın.', 'Session not found; please sign in again.') };
 
   const str = (k: string) => (formData.get(k)?.toString() ?? '').trim();
   const input: ProfileInput = {
@@ -31,20 +35,20 @@ export async function saveFacilityProfile(
     roomsArea: str('roomsArea'),
     meetingArea: str('meetingArea'),
   };
-  const { errors } = validateProfile(input);
+  const { errors } = validateProfile(input, locale);
   const payload = profileToPayload(input);
   if (!payload) {
-    return { status: 'error', message: 'Formdaki hataları düzeltin.', fieldErrors: errors };
+    return { status: 'error', message: t('Formdaki hataları düzeltin.', 'Fix the errors in the form.'), fieldErrors: errors };
   }
 
   const result = await connecthub.saveProfile(token, payload);
   if (result.error || !result.data) {
-    return { status: 'error', message: userMessage(result) };
+    return { status: 'error', message: userMessage(result, locale) };
   }
   revalidatePath('/tesis-profili');
   revalidatePath('/');
   return {
     status: 'success',
-    message: 'Tesis profili kaydedildi. Sonraki karbon hesapları bu bilgileri kullanır.',
+    message: t('Tesis profili kaydedildi. Sonraki karbon hesapları bu bilgileri kullanır.', 'Property profile saved. Future carbon calculations will use these details.'),
   };
 }

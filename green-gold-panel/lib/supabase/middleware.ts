@@ -2,6 +2,7 @@ import { createServerClient } from '@supabase/ssr';
 import { NextResponse, type NextRequest } from 'next/server';
 import { isAuthCookie, sessionCookieOptions } from './cookie-policy';
 import { devOnlyPublicPrefixes } from '../dev-only';
+import { LOCALE_HEADER, localizePath, splitLocale } from '../i18n/locale';
 
 // Public: oturum gerekmez (giriş, şifre kurtarma, recovery callback, public demo).
 const PUBLIC_PREFIXES = [
@@ -34,7 +35,20 @@ function matchesPrefix(path: string, prefixes: string[]) {
  * girişsiz kullanıcıyı /login'e yönlendirir. Cookie akışını BOZMA.
  */
 export async function updateSession(request: NextRequest) {
-  let supabaseResponse = NextResponse.next({ request });
+  // Dil: `/en/...` öneki içeriden öneksiz rotaya yeniden yazılır; dil
+  // `x-gg-locale` başlığıyla taşınır (istemcinin gönderdiği değer ezilir).
+  const { locale, path } = splitLocale(request.nextUrl.pathname);
+  const pass = () => {
+    const headers = new Headers(request.headers);
+    headers.set(LOCALE_HEADER, locale);
+    if (locale === 'en') {
+      const url = request.nextUrl.clone();
+      url.pathname = path;
+      return NextResponse.rewrite(url, { request: { headers } });
+    }
+    return NextResponse.next({ request: { headers } });
+  };
+  let supabaseResponse = pass();
 
   const supabase = createServerClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -48,7 +62,7 @@ export async function updateSession(request: NextRequest) {
           cookiesToSet.forEach(({ name, value }) =>
             request.cookies.set(name, value),
           );
-          supabaseResponse = NextResponse.next({ request });
+          supabaseResponse = pass();
           cookiesToSet.forEach(({ name, value, options }) =>
             supabaseResponse.cookies.set(name, value, sessionCookieOptions(options)),
           );
@@ -62,7 +76,6 @@ export async function updateSession(request: NextRequest) {
     data: { user },
   } = await supabase.auth.getUser();
 
-  const path = request.nextUrl.pathname;
   // Geliştirme araçları (ör. /tasarim) yalnızca NODE_ENV=development iken
   // oturumsuz açılır; production'da liste boştur.
   const isPublic =
@@ -89,7 +102,7 @@ export async function updateSession(request: NextRequest) {
   // Girişsiz kullanıcı korumalı bir sayfaya giderse /login'e at.
   if (!user && !isPublic) {
     const url = request.nextUrl.clone();
-    url.pathname = '/login';
+    url.pathname = localizePath('/login', locale);
     url.search = '';
     return finish(NextResponse.redirect(url));
   }
@@ -98,7 +111,7 @@ export async function updateSession(request: NextRequest) {
   // /reset-password guest-only DEĞİL — recovery oturumu burada kalmalı.
   if (user && isGuestOnly) {
     const url = request.nextUrl.clone();
-    url.pathname = '/';
+    url.pathname = localizePath('/', locale);
     url.search = '';
     return finish(NextResponse.redirect(url));
   }

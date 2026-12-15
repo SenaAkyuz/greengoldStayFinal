@@ -1,4 +1,5 @@
 import { ButtonLink, Card, Notice, StatusPill } from './ui';
+import { Tx } from '@/lib/i18n/Tx';
 
 // Bekleyen sekmeler için dürüst boş durum. SAHTE VERİ YOK — yalnızca ne
 // göstereceğini, neden boş olduğunu ve neyin gerektiğini açıklar. Rezervasyon/
@@ -37,15 +38,15 @@ export function ComingSoon({
 
       <dl className="mt-6 grid gap-5 text-sm md:grid-cols-3">
         <div>
-          <dt className="gg-kicker">Ne gösterecek?</dt>
+          <dt className="gg-kicker"><Tx tr="Ne gösterecek?" en="What will it show?" /></dt>
           <dd className="mt-2 leading-relaxed text-[var(--ds-color-text)]">{whatItShows}</dd>
         </div>
         <div>
-          <dt className="gg-kicker">Neden henüz boş?</dt>
+          <dt className="gg-kicker"><Tx tr="Neden henüz boş?" en="Why is it empty?" /></dt>
           <dd className="mt-2 leading-relaxed text-[var(--ds-color-text)]">{whyEmpty}</dd>
         </div>
         <div>
-          <dt className="gg-kicker">Gereken</dt>
+          <dt className="gg-kicker"><Tx tr="Gereken" en="What’s needed" /></dt>
           <dd className="mt-2">
             <ul className="space-y-1.5">
               {requirements.map((req) => (

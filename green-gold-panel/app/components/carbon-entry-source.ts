@@ -14,6 +14,7 @@ import {
   markEntryDeletedInProvider,
   submitCarbonEntry,
 } from '../ayarlar/actions';
+import type { Locale } from '@/lib/i18n/locale';
 
 /**
  * Veri girişi ekranının veri kaynağı. Gerçek kaynak 3pmetrics'e (API
@@ -49,7 +50,7 @@ export const liveSource: CarbonEntrySource = {
 // --- Örnek veri: 3pmetrics CCA API dokümanındaki örneklere dayanır. Gerçek
 // liste, otelin 3pmetrics tesis tanımından gelir; bu yalnızca akış önizlemesidir.
 
-const SAMPLE_UNITS: ProviderUnit[] = [
+const SAMPLE_UNITS_TR: ProviderUnit[] = [
   { externalUnitId: 'ornek-otel', name: 'Örnek Otel', type: 'Other' },
 ];
 
@@ -124,7 +125,7 @@ export const SAMPLE_RESOURCES: EmissionResource[] = [
   },
 ];
 
-const SAMPLE_AIRPORTS: Airport[] = [
+const SAMPLE_AIRPORTS_TR: Airport[] = [
   { iata: 'IST', name: 'IST', city: 'İstanbul', country: 'TR' },
   { iata: 'SAW', name: 'SAW', city: 'İstanbul', country: 'TR' },
   { iata: 'ESB', name: 'ESB', city: 'Ankara', country: 'TR' },
@@ -136,8 +137,54 @@ const SAMPLE_AIRPORTS: Airport[] = [
 const ok = <T,>(data: T): Promise<Result<T>> =>
   Promise.resolve({ data, error: null });
 
+const SAMPLE_RESOURCES_TR = SAMPLE_RESOURCES;
+
+/** Örnek akış metinlerinin İngilizce karşılıkları (yalnızca /en). */
+const SAMPLE_EN: Record<string, string> = {
+  'Örnek Otel': 'Sample Hotel',
+  'Elektrik Tüketimi': 'Electricity Consumption',
+  'Elektrik tüketim bilgilerini giriniz': 'Enter electricity consumption details',
+  'Tesiste kullanılan elektrik tüketim miktarları': 'Electricity consumed at the property',
+  'Birim Seçimi': 'Unit',
+  'Kilowatt-saat': 'Kilowatt-hour',
+  'Megawatt-saat': 'Megawatt-hour',
+  'Doğalgaz Tüketimi': 'Natural Gas Consumption',
+  'Doğalgaz tüketim bilgilerini giriniz': 'Enter natural gas consumption details',
+  'Isınma ve sıcak su için kullanılan doğalgaz': 'Natural gas used for heating and hot water',
+  'Yakıt Türü': 'Fuel Type',
+  'Doğalgaz (m3)': 'Natural gas (m3)',
+  'Doğalgaz (kWh)': 'Natural gas (kWh)',
+  'Araç Yakıt Tüketimi': 'Vehicle Fuel Consumption',
+  'Araç yakıt bilgilerini giriniz': 'Enter vehicle fuel details',
+  'Otel servis araçlarının yakıt tüketimi': 'Fuel consumed by hotel service vehicles',
+  'Dizel (litre)': 'Diesel (litres)',
+  'Benzin (litre)': 'Petrol (litres)',
+  'Araç Plakası': 'Licence Plate',
+  'İş Seyahati Uçuşları': 'Business Travel Flights',
+  'Uçuş bilgilerini giriniz': 'Enter flight details',
+  'Personel iş seyahatleri': 'Staff business travel',
+  'Londra': 'London',
+};
+
+/** Nesne ağacındaki bilinen örnek metinleri İngilizceye çevirir. */
+function localizeSample<T>(value: T, locale: Locale): T {
+  if (locale !== 'en') return value;
+  const walk = (v: unknown): unknown => {
+    if (typeof v === 'string') return SAMPLE_EN[v] ?? v;
+    if (Array.isArray(v)) return v.map(walk);
+    if (v && typeof v === 'object') {
+      return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, walk(x)]));
+    }
+    return v;
+  };
+  return walk(value) as T;
+}
+
 /** Her çağrıda yeni, bellekte yaşayan bir örnek kaynak (sayfa yenilenince sıfırlanır). */
-export function createSampleSource(): CarbonEntrySource {
+export function createSampleSource(locale: Locale = 'tr'): CarbonEntrySource {
+  const SAMPLE_UNITS = localizeSample(SAMPLE_UNITS_TR, locale);
+  const SAMPLE_RESOURCES = localizeSample(SAMPLE_RESOURCES_TR, locale);
+  const SAMPLE_AIRPORTS = localizeSample(SAMPLE_AIRPORTS_TR, locale);
   let entries: CarbonEntry[] = [];
   let nextReply = 10_001;
   const update = (id: string, patch: Partial<CarbonEntry>) => {
@@ -197,7 +244,7 @@ export function createSampleSource(): CarbonEntrySource {
     },
     attach: (entryId, form) => {
       const file = form.get('file');
-      const name = file instanceof File ? file.name : 'belge';
+      const name = file instanceof File ? file.name : locale === 'en' ? 'document' : 'belge';
       const current = entries.find((e) => e.id === entryId);
       return update(entryId, {
         documents: [

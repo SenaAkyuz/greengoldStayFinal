@@ -19,7 +19,8 @@ describe('G · sayfaların yeni çerçeveye geçişi', () => {
   it.each(PAGES)('%s: HotelPanelFrame, <main> yok, AppShell yok', (page) => {
     const src = readFileSync(join(__dirname, '..', 'app', page, 'page.tsx'), 'utf8');
     expect(src).toContain('<HotelPanelFrame');
-    expect(src).toMatch(/title="[^"]+"/);
+    // Başlık sabit metin ya da iki dilli ifade olabilir (title="…" / title={t(…)}).
+    expect(src).toMatch(/<HotelPanelFrame[^>]*\btitle=(?:"[^"]+"|\{)/);
     expect(src).not.toMatch(/AppShell/);
     expect(src).not.toMatch(/<main[\s>]/);
     expect(src).toContain('gg-page gg-page--framed');

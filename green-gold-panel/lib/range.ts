@@ -6,6 +6,12 @@ export const RANGE_LABELS: Record<RangeKey, string> = {
   '30d': 'Son 30 gün',
 };
 
+export const RANGE_LABELS_EN: Record<RangeKey, string> = {
+  month: 'This month',
+  '7d': 'Last 7 days',
+  '30d': 'Last 30 days',
+};
+
 export function normalizeRange(raw?: string): RangeKey {
   return raw === '7d' || raw === '30d' ? raw : 'month';
 }

@@ -4,8 +4,12 @@ import { getHotel } from '@/lib/api';
 import { connecthub, userMessage } from '@/lib/connecthub';
 import { HotelPanelFrame } from '../components/panel/HotelPanelFrame';
 import { MeasurementView } from '../components/panel/MeasurementView';
+import { getLocale } from '@/lib/i18n/server';
+import { tx } from '@/lib/i18n/locale';
 
-export const metadata: Metadata = { title: 'Karbon ölçümü' };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: tx(await getLocale(), 'Karbon ölçümü', 'Carbon measurement') };
+}
 
 /** Karbon ölçümü — 12 aylık dönem listesi (E aşaması). */
 export default async function MeasurementPage({
@@ -14,6 +18,8 @@ export default async function MeasurementPage({
   searchParams: Promise<{ yil?: string | string[] }>;
 }) {
   const token = await requireAccessToken();
+  const locale = await getLocale();
+  const t = (tr: string, en: string) => tx(locale, tr, en);
   const now = new Date();
   const thisYear = now.getUTCFullYear();
   const sp = await searchParams;
@@ -30,20 +36,21 @@ export default async function MeasurementPage({
   const hotel = hotelRes.data;
 
   return (
-    <HotelPanelFrame hotelName={hotel?.hotel_name} city={hotel?.city} isDemo={hotel?.role === 'demo_viewer'} title="Karbon ölçümü">
+    <HotelPanelFrame hotelName={hotel?.hotel_name} city={hotel?.city} isDemo={hotel?.role === 'demo_viewer'} title={t('Karbon ölçümü', 'Carbon measurement')}>
       <MeasurementView
         year={year}
         years={years}
         now={now}
         status={statusRes.data}
-        statusError={statusRes.error ? userMessage(statusRes) : null}
+        statusError={statusRes.error ? userMessage(statusRes, locale) : null}
         periods={periodsRes.data}
-        periodsError={periodsRes.error ? userMessage(periodsRes) : null}
+        periodsError={periodsRes.error ? userMessage(periodsRes, locale) : null}
         links={{
           period: (p) => `/karbon-olcumu/${p}`,
           year: (y) => (y === thisYear ? '/karbon-olcumu' : `/karbon-olcumu?yil=${y}`),
           profile: '/tesis-profili',
         }}
+        locale={locale}
       />
     </HotelPanelFrame>
   );

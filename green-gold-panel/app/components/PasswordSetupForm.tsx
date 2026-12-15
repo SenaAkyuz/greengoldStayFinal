@@ -2,8 +2,10 @@
 
 import { Suspense, useEffect, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
-import Link from 'next/link';
+import Link from '@/lib/i18n/link';
 import { createClient } from '@/lib/supabase/client';
+import { useLocale, useLocalizedHref } from '@/lib/i18n/client';
+import { tx } from '@/lib/i18n/locale';
 import { LeafIcon } from './LeafIcon';
 
 // Davet (/set-password) ve kurtarma (/reset-password) akışlarının ortak formu.
@@ -34,6 +36,8 @@ export function PasswordSetupForm({ copy }: { copy: PasswordSetupCopy }) {
 
 function PasswordSetupInner({ copy }: { copy: PasswordSetupCopy }) {
   const router = useRouter();
+  const localize = useLocalizedHref();
+  const locale = useLocale();
   const searchParams = useSearchParams();
   const hasCallbackError = searchParams.get('error') === 'invalid_or_expired';
 
@@ -66,11 +70,11 @@ function PasswordSetupInner({ copy }: { copy: PasswordSetupCopy }) {
     setError(null);
 
     if (password.length < 8) {
-      setError('Şifre en az 8 karakter olmalı.');
+      setError(tx(locale, 'Şifre en az 8 karakter olmalı.', 'The password must be at least 8 characters.'));
       return;
     }
     if (password !== confirm) {
-      setError('Şifreler eşleşmiyor.');
+      setError(tx(locale, 'Şifreler eşleşmiyor.', 'The passwords do not match.'));
       return;
     }
 
@@ -87,7 +91,7 @@ function PasswordSetupInner({ copy }: { copy: PasswordSetupCopy }) {
     // Davet/recovery oturumunu kapat: proxy girişli kullanıcıyı /login'den /'ye atıyor.
     // scope: 'local' — yalnızca bu tarayıcı (paylaşılan hesaplarda güvenli).
     await supabase.auth.signOut({ scope: 'local' });
-    router.push(copy.successHref);
+    router.push(localize(copy.successHref));
     router.refresh();
   }
 
@@ -102,7 +106,7 @@ function PasswordSetupInner({ copy }: { copy: PasswordSetupCopy }) {
             <div className="text-[15px] font-bold tracking-[0.14em] text-[var(--ds-color-heading)]">
               GREEN GOLD
             </div>
-            <div className="text-xs text-neutral-500">Otel Paneli</div>
+            <div className="text-xs text-neutral-500">{tx(locale, 'Otel Paneli', 'Hotel dashboard')}</div>
           </div>
         </div>
 
@@ -115,7 +119,7 @@ function PasswordSetupInner({ copy }: { copy: PasswordSetupCopy }) {
           </h1>
 
           {sessionOk === null && (
-            <p className="mt-2 text-sm text-[var(--ds-color-text-muted)]">Kontrol ediliyor…</p>
+            <p className="mt-2 text-sm text-[var(--ds-color-text-muted)]">{tx(locale, 'Kontrol ediliyor…', 'Checking…')}</p>
           )}
 
           {sessionOk === false && (

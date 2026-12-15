@@ -3,6 +3,7 @@
  * kurulum adımları. Ölçülemeyen adım (ör. "kod kopyalandı") listelenmez.
  */
 import type { HotelInfo } from '../api';
+import { tx, type Locale } from '../i18n/locale';
 
 export type SetupState = 'done' | 'pending' | 'unknown';
 
@@ -29,33 +30,35 @@ export function widgetSetupSteps(args: {
   widgetSrcValid: boolean;
   /** Son 30 günde görüntülenme: true/false; okunamadıysa null. */
   recentViews: boolean | null;
+  locale?: Locale;
 }): SetupStep[] {
-  const { hotel, widgetSrcValid, recentViews } = args;
+  const { hotel, widgetSrcValid, recentViews, locale = 'tr' } = args;
+  const t = (tr: string, en: string) => tx(locale, tr, en);
   const origins = hotel.allowed_origins.length;
   return [
     {
       key: 'src',
-      label: 'Betik adresi',
+      label: t('Betik adresi', 'Script URL'),
       state: widgetSrcValid ? 'done' : 'pending',
-      status: widgetSrcValid ? 'Yapılandırıldı' : 'Yapılandırılmadı',
+      status: widgetSrcValid ? t('Yapılandırıldı', 'Configured') : t('Yapılandırılmadı', 'Not configured'),
     },
     {
       key: 'origins',
-      label: 'İzinli domain',
+      label: t('İzinli domain', 'Allowed domain'),
       state: origins > 0 ? 'done' : 'pending',
-      status: origins > 0 ? `${origins} domain` : 'Eklenmedi',
+      status: origins > 0 ? locale === 'en' ? `${origins} ${origins === 1 ? 'domain' : 'domains'}` : `${origins} domain` : t('Eklenmedi', 'Not added'),
     },
     {
       key: 'active',
-      label: 'Otel etkin',
+      label: t('Otel etkin', 'Hotel active'),
       state: hotel.status === 'active' ? 'done' : 'pending',
-      status: hotel.status === 'active' ? 'Aktif' : 'Beklemede',
+      status: hotel.status === 'active' ? t('Aktif', 'Active') : t('Beklemede', 'Pending'),
     },
     {
       key: 'views',
-      label: 'İlk görüntülenme',
+      label: t('İlk görüntülenme', 'First view'),
       state: recentViews === null ? 'unknown' : recentViews ? 'done' : 'pending',
-      status: recentViews === null ? 'Kontrol edilemedi' : recentViews ? 'Son 30 günde var' : 'Son 30 günde yok',
+      status: recentViews === null ? t('Kontrol edilemedi', 'Could not be checked') : recentViews ? t('Son 30 günde var', 'Seen in the last 30 days') : t('Son 30 günde yok', 'None in the last 30 days'),
     },
   ];
 }

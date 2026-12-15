@@ -4,6 +4,7 @@ import type { CarbonOptions, CarbonProviderStatus, HotelInfo } from '@/lib/api';
 import { CarbonPricingCalculator } from './CarbonPricingCalculator';
 import { HotelCarbonCalculator } from './HotelCarbonCalculator';
 import { CarbonProviderPanel } from './CarbonProviderPanel';
+import { useLocale } from '@/lib/i18n/client';
 
 /**
  * Üç hesap kaynağı, önem sırasıyla:
@@ -23,10 +24,10 @@ function initialMode(hotel: HotelInfo, status: CarbonProviderStatus | null): Mod
     : 'regional';
 }
 
-const TABS: [Mode, string][] = [
-  ['provider', '3pmetrics ölçümü'],
-  ['hotel', 'Otele özgü hesap'],
-  ['regional', 'Bölgesel ortalama'],
+const TABS: [Mode, string, string][] = [
+  ['provider', '3pmetrics ölçümü', '3pmetrics measurement'],
+  ['hotel', 'Otele özgü hesap', 'Hotel-specific calculation'],
+  ['regional', 'Bölgesel ortalama', 'Regional average'],
 ];
 
 export function CarbonSettings({
@@ -40,11 +41,12 @@ export function CarbonSettings({
   providerStatus: CarbonProviderStatus | null;
   disabled: boolean;
 }) {
+  const locale = useLocale();
   const [mode, setMode] = useState<Mode>(() => initialMode(hotel, providerStatus));
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap gap-2" role="group" aria-label="Hesap yöntemi">
-        {TABS.map(([value, label]) => (
+      <div className="flex flex-wrap gap-2" role="group" aria-label={locale === 'en' ? 'Calculation method' : 'Hesap yöntemi'}>
+        {TABS.map(([value, trLabel, enLabel]) => (
           <button
             key={value}
             type="button"
@@ -53,7 +55,7 @@ export function CarbonSettings({
             onClick={() => setMode(value)}
             className={`rounded-full px-5 py-2.5 text-sm font-medium ${mode === value ? 'bg-[var(--ds-palette-pine-700)] text-white' : 'border border-neutral-200 bg-white text-neutral-600'}`}
           >
-            {label}
+            {locale === 'en' ? enLabel : trLabel}
           </button>
         ))}
       </div>

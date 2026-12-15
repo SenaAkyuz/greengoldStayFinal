@@ -1,4 +1,4 @@
-import Link from 'next/link';
+import Link from '@/lib/i18n/link';
 import type { ButtonHTMLAttributes, ReactNode } from 'react';
 import { cx } from './cx';
 import styles from './Button.module.css';

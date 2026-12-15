@@ -1,22 +1,22 @@
 'use client';
 import { useActionState, useMemo, useRef, useState } from 'react';
 import { Button, Card, CardHeader, ConfirmDialog, Notice, StatusPill } from '../ui';
+// İstemci bileşeni: değerler alt modüllerden alınır (barrel sunucu istemcisini de içerir).
+import { guestDisclosure } from '@/lib/connecthub/logic';
 import {
   CALC_IDLE,
-  GUEST_DISCLOSURE,
   PUBLISH_IDLE,
   explainResult,
   explainStored,
   priceComparison,
   resultSource,
   storedToResult,
-  type CalcState,
-  type CalculatePeriodResult,
-  type PublishState,
-  type StoredMeasurement,
-} from '@/lib/connecthub';
+} from '@/lib/connecthub/result';
+import type { CalcState, CalculatePeriodResult, PublishState, StoredMeasurement } from '@/lib/connecthub';
 import { CalculationResultView } from './CalculationResultView';
 import styles from './panel.module.css';
+import { useLocale } from '@/lib/i18n/client';
+import { tx } from '@/lib/i18n/locale';
 
 type CalcAction = (prev: CalcState, form: FormData) => Promise<CalcState>;
 type PublishAction = (prev: PublishState, form: FormData) => Promise<PublishState>;
@@ -67,12 +67,14 @@ export function CalculationPanel({
   publishAction?: PublishAction;
   previewResult?: CalculatePeriodResult;
 }) {
+  const locale = useLocale();
+  const t = (tr: string, en: string) => tx(locale, tr, en);
   const [calc, runCalc, calculating] = useActionState<CalcState, FormData>(
-    calcAction ?? (async () => (previewResult ? { status: 'result', result: previewResult } : { status: 'error', message: 'Önizleme sonucu yok.' })),
+    calcAction ?? (async () => (previewResult ? { status: 'result', result: previewResult } : { status: 'error', message: t('Önizleme sonucu yok.', 'No preview result.') })),
     CALC_IDLE,
   );
   const [pub, runPublish, publishing] = useActionState<PublishState, FormData>(
-    publishAction ?? (async () => ({ status: 'error', message: 'Önizlemede yayın yapılmaz.' })),
+    publishAction ?? (async () => ({ status: 'error', message: t('Önizlemede yayın yapılmaz.', 'Nothing is published in the preview.') })),
     PUBLISH_IDLE,
   );
   const [confirm, setConfirm] = useState(false);
@@ -83,15 +85,15 @@ export function CalculationPanel({
   const model = useMemo(
     () =>
       fresh
-        ? explainResult(fresh, periodLabel, occupied)
+        ? explainResult(fresh, periodLabel, occupied, locale)
         : stored
-          ? explainStored(stored, period, periodLabel, occupied)
+          ? explainStored(stored, period, periodLabel, occupied, locale)
           : null,
-    [fresh, stored, period, periodLabel, occupied],
+    [fresh, stored, period, periodLabel, occupied, locale],
   );
-  const source = shown ? resultSource(shown, stored, fromStored) : null;
+  const source = shown ? resultSource(shown, stored, fromStored, locale) : null;
   const pricing = shown && (shown.status === 'calculated' || shown.status === 'preview_only') ? shown.pricing : null;
-  const cmp = priceComparison(current, pricing);
+  const cmp = priceComparison(current, pricing, locale);
   // UX-3.10: bu ölçüm zaten misafir ekranındaysa yeniden aktivasyon istenmez.
   const isLive =
     (!!stored?.is_active && !!model?.measurementId && stored.id === model.measurementId) ||
@@ -102,12 +104,12 @@ export function CalculationPanel({
     <Card as="section" aria-labelledby="calc-title">
       <CardHeader
         id="calc-title"
-        title="5 · Hesap ve misafir ekranı"
-        description="Ölçüm ortağımızdaki onaylı kayıtlar ve envanter faktörleriyle hesaplanır. Hesaplamak misafir ekranını değiştirmez."
+        title={t('5 · Hesap ve misafir ekranı', '5 · Calculation and guest screen')}
+        description={t('Ölçüm ortağımızdaki onaylı kayıtlar ve envanter faktörleriyle hesaplanır. Hesaplamak misafir ekranını değiştirmez.', 'Calculated with the approved records and inventory factors held by our measurement partner. Calculating does not change the guest screen.')}
         actions={
           <form action={runCalc}>
-            <Button type="submit" disabled={!!disabledReason || calculating} loading={calculating} loadingLabel="Hesaplanıyor…">
-              {model ? 'Yeniden hesapla' : 'Hesapla'}
+            <Button type="submit" disabled={!!disabledReason || calculating} loading={calculating} loadingLabel={t('Hesaplanıyor…', 'Calculating…')}>
+              {model ? t('Yeniden hesapla', 'Recalculate') : t('Hesapla', 'Calculate')}
             </Button>
           </form>
         }
@@ -117,11 +119,11 @@ export function CalculationPanel({
         {!model && !disabledReason && calc.status !== 'error' && (
           <p className={styles.small}>
             {hasStoredMeasurement
-              ? 'Bu dönem için kaydedilmiş bir hesap var. Güncel sonucu ve ayrıntıları görmek için hesaplayın.'
-              : 'Kayıtlar onaylandıktan sonra hesaplayın. Onay bekleyen kayıt varsa hesap yapılmaz ve hangi kayıtların beklediği gösterilir.'}
+              ? t('Bu dönem için kaydedilmiş bir hesap var. Güncel sonucu ve ayrıntıları görmek için hesaplayın.', 'There is a saved calculation for this period. Calculate to see the current result and details.')
+              : t('Kayıtlar onaylandıktan sonra hesaplayın. Onay bekleyen kayıt varsa hesap yapılmaz ve hangi kayıtların beklediği gösterilir.', 'Calculate once the records are approved. If any record is still awaiting approval, no calculation is run and the pending records are listed.')}
           </p>
         )}
-        {calc.status === 'error' && !calculating && <Notice tone="danger" title="Hesaplanamadı">{calc.message}</Notice>}
+        {calc.status === 'error' && !calculating && <Notice tone="danger" title={t('Hesaplanamadı', 'Could not calculate')}>{calc.message}</Notice>}
         {storedError && !model && <Notice tone="warning">{storedError}</Notice>}
         {source && !calculating && (
           <div className={styles.sourceRow}>
@@ -130,39 +132,39 @@ export function CalculationPanel({
           </div>
         )}
         {source?.staleText && !calculating && <Notice tone="warning">{source.staleText}</Notice>}
-        {model && !calculating && <CalculationResultView model={model} />}
+        {model && !calculating && <CalculationResultView model={model} locale={locale} />}
 
         {model && pricing && !calculating && (
           <div className={styles.publishBox}>
             <div className={styles.inlineRow}>
-              <p className={styles.groupTitle} style={{ margin: 0 }}>Misafir ekranı</p>
-              {isLive && <StatusPill tone="success">Yayında</StatusPill>}
+              <p className={styles.groupTitle} style={{ margin: 0 }}>{t('Misafir ekranı', 'Guest screen')}</p>
+              {isLive && <StatusPill tone="success">{t('Yayında', 'Live')}</StatusPill>}
             </div>
             {isLive ? (
               <div className={`${styles.priceCard} ${styles.priceCardLive}`}>
-                <span className={styles.priceLabel}>Şu an misafirde · bu ölçüm</span>
+                <span className={styles.priceLabel}>{t('Şu an misafirde · bu ölçüm', 'Shown to guests now · this measurement')}</span>
                 <strong>{cmp.next ?? cmp.current ?? '—'}</strong>
               </div>
             ) : (
               <div className={styles.compare}>
                 <div className={styles.priceCard}>
-                  <span className={styles.priceLabel}>Şu an misafirde</span>
+                  <span className={styles.priceLabel}>{t('Şu an misafirde', 'Shown to guests now')}</span>
                   <strong>{cmp.current ?? '—'}</strong>
                 </div>
                 <div className={`${styles.priceCard} ${model.gate.allowed ? styles.priceCardNext : styles.priceCardBlocked}`}>
                   <span className={styles.priceLabel}>
-                    {model.gate.allowed ? <>Yayına alınırsa <StatusPill tone="info" dot={false}>Yeni</StatusPill></> : 'Bu hesaba göre · yayınlanamaz'}
+                    {model.gate.allowed ? <>{t('Yayına alınırsa', 'If published')} <StatusPill tone="info" dot={false}>{t('Yeni', 'New')}</StatusPill></> : t('Bu hesaba göre · yayınlanamaz', 'Based on this calculation · cannot be published')}
                   </span>
                   <strong>{cmp.next ?? '—'}</strong>
-                  {model.gate.allowed && !cmp.changes && <span className={styles.small}>Gecelik katkı değişmiyor.</span>}
+                  {model.gate.allowed && !cmp.changes && <span className={styles.small}>{t('Gecelik katkı değişmiyor.', 'The contribution per night does not change.')}</span>}
                 </div>
               </div>
             )}
             {model.gateText && <Notice tone="info">{model.gateText}</Notice>}
             {model.gate.allowed && (
               <details className={styles.details}>
-                <summary>Misafir ne görür?</summary>
-                <p className={styles.small}>{GUEST_DISCLOSURE}</p>
+                <summary>{t('Misafir ne görür?', 'What do guests see?')}</summary>
+                <p className={styles.small}>{guestDisclosure(locale)}</p>
               </details>
             )}
             {pub.status !== 'idle' && !publishing && (
@@ -172,17 +174,17 @@ export function CalculationPanel({
               <input type="hidden" name="measurementId" value={model.measurementId ?? ''} />
               <p className={`${styles.small} ${styles.grow}`}>
                 {isLive
-                  ? 'Bu ölçüm misafir ekranında; yeniden yayına almanız gerekmez. Yeni bir dönem hesaplandığında buradan güncelleyebilirsiniz.'
-                  : 'Mevcut katkı tutarı, yalnız bu düğmeyle ve tüm kontroller geçerse değişir.'}
+                  ? t('Bu ölçüm misafir ekranında; yeniden yayına almanız gerekmez. Yeni bir dönem hesaplandığında buradan güncelleyebilirsiniz.', 'This measurement is on the guest screen; there is no need to publish it again. When a new period is calculated, you can update it here.')
+                  : t('Mevcut katkı tutarı, yalnız bu düğmeyle ve tüm kontroller geçerse değişir.', 'The current contribution changes only with this button, and only if all checks pass.')}
               </p>
               <Button
                 type="button"
                 disabled={!canPublish || publishing}
                 loading={publishing}
-                loadingLabel="Yayına alınıyor…"
+                loadingLabel={t('Yayına alınıyor…', 'Publishing…')}
                 onClick={() => setConfirm(true)}
               >
-                {isLive ? 'Yayında' : 'Misafir ekranına al'}
+                {isLive ? t('Yayında', 'Live') : t('Misafir ekranına al', 'Publish to guest screen')}
               </Button>
             </form>
           </div>
@@ -190,9 +192,9 @@ export function CalculationPanel({
       </div>
       <ConfirmDialog
         open={confirm}
-        title="Misafir ekranı güncellensin mi?"
-        confirmLabel="Yayına al"
-        cancelLabel="Vazgeç"
+        title={t('Misafir ekranı güncellensin mi?', 'Update the guest screen?')}
+        confirmLabel={t('Yayına al', 'Publish')}
+        cancelLabel={t('Vazgeç', 'Cancel')}
         busy={publishing}
         onCancel={() => setConfirm(false)}
         onConfirm={() => {
@@ -201,10 +203,10 @@ export function CalculationPanel({
         }}
       >
         <dl className={styles.facts}>
-          <div><dt>Şu an</dt><dd>{cmp.current ?? '—'}</dd></div>
-          <div><dt>Yeni</dt><dd>{cmp.next ?? '—'}</dd></div>
+          <div><dt>{t('Şu an', 'Now')}</dt><dd>{cmp.current ?? '—'}</dd></div>
+          <div><dt>{t('Yeni', 'New')}</dt><dd>{cmp.next ?? '—'}</dd></div>
         </dl>
-        <p>{periodLabel} ölçümüne dayanır; misafir yalnız emisyonu ve gönüllü katkı tutarını görür.</p>
+        <p>{locale === 'en' ? `Based on the ${periodLabel} measurement; guests see only the emissions and the voluntary contribution amount.` : `${periodLabel} ölçümüne dayanır; misafir yalnız emisyonu ve gönüllü katkı tutarını görür.`}</p>
       </ConfirmDialog>
     </Card>
   );

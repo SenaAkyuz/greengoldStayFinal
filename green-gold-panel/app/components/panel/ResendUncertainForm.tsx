@@ -1,8 +1,11 @@
 'use client';
 import { useActionState } from 'react';
 import { Button, Notice } from '../ui';
-import { ENTRY_IDLE, type EntryState } from '@/lib/connecthub';
+import { ENTRY_IDLE } from '@/lib/connecthub/entry-state';
+import type { EntryState } from '@/lib/connecthub';
 import styles from './panel.module.css';
+import { useLocale } from '@/lib/i18n/client';
+import { tx } from '@/lib/i18n/locale';
 
 /**
  * Sonucu belirsiz / takılmış kayıtları KAYITLI değerleriyle yeniden gönderir.
@@ -18,22 +21,24 @@ export function ResendUncertainForm({
   disabled?: boolean;
   action?: (prev: EntryState, form: FormData) => Promise<EntryState>;
 }) {
+  const locale = useLocale();
+  const t = (tr: string, en: string) => tx(locale, tr, en);
   const [state, formAction, pending] = useActionState<EntryState, FormData>(
-    action ?? (async () => ({ status: 'info', message: 'Önizleme: gerçek ekranda belirsiz kayıtlar aynı kimlikle yeniden gönderilir.' })),
+    action ?? (async () => ({ status: 'info', message: t('Önizleme: gerçek ekranda belirsiz kayıtlar aynı kimlikle yeniden gönderilir.', 'Preview: on the real screen, records with an unknown outcome are re-sent with the same identifier.') })),
     ENTRY_IDLE,
   );
   return (
     <form action={formAction} className={styles.resendForm}>
       <Notice
         tone="warning"
-        title={`${count} kaydın sonucu belirsiz`}
+        title={locale === 'en' ? `${count} record(s) with an unknown outcome` : `${count} kaydın sonucu belirsiz`}
         actions={
-          <Button type="submit" size="sm" variant="secondary" disabled={disabled || pending} loading={pending} loadingLabel="Gönderiliyor…">
-            Güvenle yeniden gönder
+          <Button type="submit" size="sm" variant="secondary" disabled={disabled || pending} loading={pending} loadingLabel={t('Gönderiliyor…', 'Sending…')}>
+            {t('Güvenle yeniden gönder', 'Re-send safely')}
           </Button>
         }
       >
-        Bağlantı yanıt vermeden kesildi. Kayıtlı değerler aynı kimlikle yeniden gönderilir; mükerrer kayıt oluşmaz.
+        {t('Bağlantı yanıt vermeden kesildi. Kayıtlı değerler aynı kimlikle yeniden gönderilir; mükerrer kayıt oluşmaz.', 'The connection dropped before a response. The saved values are re-sent with the same identifier; no duplicate is created.')}
       </Notice>
       {state.status !== 'idle' && !pending && (
         <div className={styles.gapTopSm} aria-live="polite">

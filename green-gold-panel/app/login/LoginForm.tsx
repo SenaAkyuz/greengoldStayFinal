@@ -5,10 +5,13 @@ import { BRAND_LOGO, MARKETING_IMAGES } from '@/lib/marketing-assets';
 import { Suspense, useActionState, useState } from 'react';
 import { useFormStatus } from 'react-dom';
 import { useSearchParams } from 'next/navigation';
-import Link from 'next/link';
+import Link from '@/lib/i18n/link';
 import { createClient } from '@/lib/supabase/client';
 import { normalizeEmailInput } from '@/lib/email';
 import { demoLogin, type DemoLoginState } from './actions';
+import { useLocale } from '@/lib/i18n/client';
+import { tx, type Locale } from '@/lib/i18n/locale';
+import { LanguageSwitch } from '@/lib/i18n/LanguageSwitch';
 
 /**
  * Supabase auth hatasını kullanıcıya gösterilecek mesaja çevirir.
@@ -18,18 +21,18 @@ import { demoLogin, type DemoLoginState } from './actions';
  * öğrenmeye izin verirdi. Kimlik dışı sebepler ise ayrı yazılır, çünkü
  * hepsini "şifre hatalı" göstermek çözülebilir sorunları gizliyordu.
  */
-function loginErrorMessage(error: { message?: string; status?: number }): string {
+function loginErrorMessage(error: { message?: string; status?: number }, locale: Locale): string {
   const raw = (error.message ?? '').toLowerCase();
   if (raw.includes('email not confirmed')) {
-    return 'E-posta adresiniz henüz doğrulanmamış. Doğrulama bağlantısı için destek ekibiyle iletişime geçin.';
+    return tx(locale, 'E-posta adresiniz henüz doğrulanmamış. Doğrulama bağlantısı için destek ekibiyle iletişime geçin.', 'Your email address has not been verified yet. Contact the support team for a verification link.');
   }
   if (error.status === 429 || raw.includes('rate limit') || raw.includes('too many')) {
-    return 'Çok fazla deneme yapıldı. Lütfen birkaç dakika sonra tekrar deneyin.';
+    return tx(locale, 'Çok fazla deneme yapıldı. Lütfen birkaç dakika sonra tekrar deneyin.', 'Too many attempts. Please try again in a few minutes.');
   }
   if (raw.includes('failed to fetch') || raw.includes('network')) {
-    return 'Sunucuya ulaşılamadı. İnternet bağlantınızı kontrol edip tekrar deneyin.';
+    return tx(locale, 'Sunucuya ulaşılamadı. İnternet bağlantınızı kontrol edip tekrar deneyin.', 'The server could not be reached. Check your internet connection and try again.');
   }
-  return 'Giriş başarısız. E-posta adresinizi ve şifrenizi kontrol edin.';
+  return tx(locale, 'Giriş başarısız. E-posta adresinizi ve şifrenizi kontrol edin.', 'Sign-in failed. Check your email address and password.');
 }
 
 export default function LoginForm({ demoEnabled }: { demoEnabled: boolean }) {
@@ -42,6 +45,8 @@ export default function LoginForm({ demoEnabled }: { demoEnabled: boolean }) {
 
 function LoginInner({ demoEnabled }: { demoEnabled: boolean }) {
   const searchParams = useSearchParams();
+  const locale = useLocale();
+  const t = (tr: string, en: string) => tx(locale, tr, en);
   const resetSuccess = searchParams.get('reset') === 'success';
   const welcome = searchParams.get('welcome') === '1';
   const [email, setEmail] = useState('');
@@ -65,7 +70,7 @@ function LoginInner({ demoEnabled }: { demoEnabled: boolean }) {
       // ile "şifre yanlış"ı ayırmak hesap sayımına (enumeration) izin verirdi.
       // Ama kimlik DIŞI sebepler (onaysız e-posta, deneme limiti) ayrı yazılır —
       // aksi halde çözülebilir bir sorun "şifre hatalı" diye görünüyordu.
-      setError(loginErrorMessage(error));
+      setError(loginErrorMessage(error, locale));
       setLoading(false);
       return;
     }
@@ -82,30 +87,31 @@ function LoginInner({ demoEnabled }: { demoEnabled: boolean }) {
           <span className="text-2xl font-bold tracking-[-0.058em]">GreenGold<span className="font-normal"> Stay</span></span>
         </Link>
         <div className="relative max-w-xl">
-          <div className="text-xs font-bold uppercase tracking-[0.2em] text-[var(--ds-palette-sun-300)]">Otel yönetim paneli</div>
-          <h2 className="mt-5 font-sans text-5xl font-medium leading-[1.06] tracking-[-0.055em]">Misafir ilgisini ve karbon etkisini tek yerden izleyin.</h2>
-          <p className="mt-5 max-w-md text-sm leading-7 text-[var(--ds-color-inverse-muted)]">Misafir ekranı etkileşimleri, karbon ölçümü ve entegrasyon ayarları tek panelde.</p>
+          <div className="text-xs font-bold uppercase tracking-[0.2em] text-[var(--ds-palette-sun-300)]">{t('Otel yönetim paneli', 'Hotel management dashboard')}</div>
+          <h2 className="mt-5 font-sans text-5xl font-medium leading-[1.06] tracking-[-0.055em]">{t('Misafir ilgisini ve karbon etkisini tek yerden izleyin.', 'Track guest interest and carbon impact in one place.')}</h2>
+          <p className="mt-5 max-w-md text-sm leading-7 text-[var(--ds-color-inverse-muted)]">{t('Misafir ekranı etkileşimleri, karbon ölçümü ve entegrasyon ayarları tek panelde.', 'Guest screen engagement, carbon measurement and integration settings in one dashboard.')}</p>
         </div>
-        <div className="relative text-xs text-[var(--ds-color-inverse-muted)]">Ölçüm altyapısı: 3P Metrics</div>
+        <div className="relative text-xs text-[var(--ds-color-inverse-muted)]">{t('Ölçüm altyapısı: 3P Metrics', 'Measurement infrastructure: 3P Metrics')}</div>
       </section>
 
       <div className="flex items-center justify-center px-5 py-14">
       <div className="w-full max-w-md">
+        <div className="mb-4 flex justify-end"><LanguageSwitch /></div>
         <Link href="/" className="mb-8 flex w-fit items-center gap-3 no-underline lg:hidden">
           <Image src={BRAND_LOGO.src} alt="" width={42} height={42} className="rounded-full" />
           <div>
             <div className="text-lg font-bold tracking-[-0.05em] text-[var(--ds-color-heading)]">
               GreenGold<span className="font-normal"> Stay</span>
             </div>
-            <div className="text-xs text-neutral-500">Otel paneli</div>
+            <div className="text-xs text-neutral-500">{t('Otel paneli', 'Hotel dashboard')}</div>
           </div>
         </Link>
 
         <div className="gg-card p-7 sm:p-9">
-          <div className="text-[10px] font-bold uppercase tracking-[0.18em] text-[var(--ds-palette-pine-600)]">Otel yönetim paneli</div>
-          <h1 className="mt-3 font-sans tracking-tight text-4xl font-medium text-[var(--ds-color-heading)]">Giriş yap</h1>
+          <div className="text-[10px] font-bold uppercase tracking-[0.18em] text-[var(--ds-palette-pine-600)]">{t('Otel yönetim paneli', 'Hotel management dashboard')}</div>
+          <h1 className="mt-3 font-sans tracking-tight text-4xl font-medium text-[var(--ds-color-heading)]">{t('Giriş yap', 'Sign in')}</h1>
           <p className="mt-2 mb-7 text-sm text-[var(--ds-color-text-muted)]">
-            Otel yönetim paneline erişmek için giriş yapın.
+            {t('Otel yönetim paneline erişmek için giriş yapın.', 'Sign in to access the hotel management dashboard.')}
           </p>
 
           <form onSubmit={onSubmit} className="space-y-4">
@@ -114,7 +120,7 @@ function LoginInner({ demoEnabled }: { demoEnabled: boolean }) {
                 role="status"
                 className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-800"
               >
-                Şifreniz güncellendi, yeni şifrenizle giriş yapabilirsiniz.
+                {t('Şifreniz güncellendi, yeni şifrenizle giriş yapabilirsiniz.', 'Your password has been updated. You can now sign in with your new password.')}
               </div>
             )}
 
@@ -123,8 +129,7 @@ function LoginInner({ demoEnabled }: { demoEnabled: boolean }) {
                 role="status"
                 className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-800"
               >
-                Hesabınız etkinleştirildi. Belirlediğiniz şifreyle giriş
-                yapabilirsiniz.
+                {t('Hesabınız etkinleştirildi. Belirlediğiniz şifreyle giriş yapabilirsiniz.', 'Your account is active. You can sign in with the password you set.')}
               </div>
             )}
 
@@ -142,7 +147,7 @@ function LoginInner({ demoEnabled }: { demoEnabled: boolean }) {
                 htmlFor="email"
                 className="mb-1.5 block text-sm font-medium text-neutral-700"
               >
-                E-posta
+                {t('E-posta', 'Email')}
               </label>
               <input
                 id="email"
@@ -163,13 +168,13 @@ function LoginInner({ demoEnabled }: { demoEnabled: boolean }) {
                   htmlFor="password"
                   className="block text-sm font-medium text-neutral-700"
                 >
-                  Şifre
+                  {t('Şifre', 'Password')}
                 </label>
                 <Link
                   href="/forgot-password"
                   className="text-xs font-medium text-emerald-700 hover:text-emerald-800"
                 >
-                  Şifremi unuttum
+                  {t('Şifremi unuttum', 'Forgot password?')}
                 </Link>
               </div>
               <input
@@ -188,7 +193,7 @@ function LoginInner({ demoEnabled }: { demoEnabled: boolean }) {
               disabled={loading}
               className="min-h-[44px] w-full rounded-lg bg-[var(--ds-palette-pine-700)] px-4 text-sm font-semibold text-white transition hover:bg-[var(--ds-color-heading)] focus:outline-none focus:ring-2 focus:ring-[var(--ds-color-data-1)]/40 disabled:opacity-60"
             >
-              {loading ? 'Giriş yapılıyor…' : 'Giriş yap'}
+              {loading ? t('Giriş yapılıyor…', 'Signing in…') : t('Giriş yap', 'Sign in')}
             </button>
           </form>
 
@@ -201,6 +206,7 @@ function LoginInner({ demoEnabled }: { demoEnabled: boolean }) {
 }
 
 function DemoLogin() {
+  const locale = useLocale();
   const [state, formAction] = useActionState<DemoLoginState, FormData>(
     demoLogin,
     { error: null },
@@ -220,7 +226,7 @@ function DemoLogin() {
         <DemoSubmitButton />
       </form>
       <p className="mt-2 text-center text-xs text-neutral-400">
-        İnceleme hesabıdır; gerçek ödeme veya rezervasyon verisi içermez.
+        {tx(locale, 'İnceleme hesabıdır; gerçek ödeme veya rezervasyon verisi içermez.', 'This is a review account; it holds no real payment or booking data.')}
       </p>
     </div>
   );
@@ -228,13 +234,14 @@ function DemoLogin() {
 
 function DemoSubmitButton() {
   const { pending } = useFormStatus();
+  const locale = useLocale();
   return (
     <button
       type="submit"
       disabled={pending}
       className="min-h-[44px] w-full rounded-lg border border-neutral-300 bg-white px-4 text-sm font-semibold text-neutral-700 transition hover:bg-neutral-50 focus:outline-none focus:ring-2 focus:ring-neutral-300 disabled:opacity-60"
     >
-      {pending ? 'Demo açılıyor…' : 'Demo panelini görüntüle'}
+      {pending ? tx(locale, 'Demo açılıyor…', 'Opening the demo…') : tx(locale, 'Demo panelini görüntüle', 'View the demo dashboard')}
     </button>
   );
 }

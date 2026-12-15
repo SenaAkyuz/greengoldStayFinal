@@ -4,6 +4,8 @@ import { normalizeRange } from '@/lib/range';
 import { previousPeriod } from '@/lib/panel/report';
 import { HotelPanelFrame } from '../components/panel/HotelPanelFrame';
 import { ReportsView } from '../components/panel/ReportsView';
+import { getLocale } from '@/lib/i18n/server';
+import { tx } from '@/lib/i18n/locale';
 
 /**
  * Raporlar (UX-5.x): seçili dönem + önceki dönem karşılaştırması + günlük
@@ -15,6 +17,8 @@ export default async function ReportsPage({
   searchParams: Promise<{ range?: string | string[] }>;
 }) {
   const token = await requireAccessToken();
+  const locale = await getLocale();
+  const t = (tr: string, en: string) => tx(locale, tr, en);
   const sp = await searchParams;
   const range = normalizeRange(Array.isArray(sp.range) ? sp.range[0] : sp.range);
 
@@ -29,13 +33,14 @@ export default async function ReportsPage({
   const hotel = hotelRes.data;
 
   return (
-    <HotelPanelFrame hotelName={hotel?.hotel_name} city={hotel?.city} title="Raporlar" isDemo={hotel?.role === 'demo_viewer'}>
+    <HotelPanelFrame hotelName={hotel?.hotel_name} city={hotel?.city} title={t('Raporlar', 'Reports')} isDemo={hotel?.role === 'demo_viewer'}>
       <div className="gg-page gg-page--framed">
       <ReportsView
         range={range}
         rangeHref={(r) => (r === 'month' ? '/raporlar' : `/raporlar?range=${r}`)}
-        exportHref={range === 'month' ? '/raporlar/export' : `/raporlar/export?range=${range}`}
+        exportHref={`${locale === 'en' ? '/en' : ''}/raporlar/export${range === 'month' ? '' : `?range=${range}`}`}
         links={{ integration: '/entegrasyon', carbon: '/karbon', payments: '/tahsilatlar' }}
+        locale={locale}
         data={{
           report: reportRes.data,
           previous: prevRes?.data ?? null,

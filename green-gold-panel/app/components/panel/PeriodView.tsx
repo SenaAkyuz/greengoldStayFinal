@@ -1,4 +1,4 @@
-import Link from 'next/link';
+import Link from '@/lib/i18n/link';
 import {
   ButtonLink, Card, CardHeader, DataTable, EmptyState, Notice, PageHeader, StatusPill, Stepper,
   type StepItem,
@@ -11,7 +11,7 @@ import {
   maxOccupancyFor,
   readinessText,
   isLinkMissing,
-  LINK_MISSING_SHORT,
+  linkMissingShort,
   recordDisplayStatus,
   recordNote,
   uomLabel,
@@ -37,10 +37,11 @@ import { CalculationPanel, type CurrentPrice } from './CalculationPanel';
 import { MeasurementVersionsView } from './MeasurementVersionsView';
 import { IconArrow } from './icons';
 import styles from './panel.module.css';
+import { intlLocale, tx, type Locale } from '@/lib/i18n/locale';
 
 type EntryAction = (prev: EntryState, form: FormData) => Promise<EntryState>;
 
-const QTY = new Intl.NumberFormat('tr-TR', { maximumFractionDigits: 6 });
+const qtyFormat = (locale: Locale) => new Intl.NumberFormat(intlLocale(locale), { maximumFractionDigits: 6 });
 
 export interface PeriodViewProps {
   period: string;
@@ -79,6 +80,7 @@ export interface PeriodViewProps {
   /** İncelenen önceki sürüm (`?surum=`); yoksa güncel. */
   viewingVersionId?: string | null;
   versionHref?: (id: string | null) => string;
+  locale?: Locale;
 }
 
 function steps(
@@ -87,7 +89,10 @@ function steps(
   stored: StoredMeasurement | null | undefined,
   items: ConnectHubItem[] | null,
   now: Date,
+  locale: Locale = 'tr',
 ): StepItem[] {
+  const t = (tr: string, en: string) => tx(locale, tr, en);
+  const en = locale === 'en';
   // Onaylı kaydı olan ama faktörü ölçüm ortağında paylaşılamayan kalemler: hesap bunlarda durur.
   const waitingFactor = [
     ...new Set(
@@ -104,37 +109,37 @@ function steps(
   const problems = records.filter((r) => r.status === 'rejected' || isSafeRetry(r, now)).length;
   const hasUse = records.length > 0 || approved > 0;
   return [
-    { key: 'occ', label: 'Doluluk', state: occ ? 'done' : 'current', status: occ ? `${formatNumber(occ)} oda-gece` : 'Girilmedi' },
+    { key: 'occ', label: t('Doluluk', 'Occupancy'), state: occ ? 'done' : 'current', status: occ ? `${formatNumber(occ, 0, locale)} ${t('oda-gece', 'room-nights')}` : t('Girilmedi', 'Not entered') },
     {
       key: 'use',
-      label: 'Tüketim',
+      label: t('Tüketim', 'Consumption'),
       state: hasUse ? 'done' : occ ? 'current' : 'upcoming',
       status: records.length
-        ? `${records.length} kalem gönderildi`
+        ? en ? `${records.length} items submitted` : `${records.length} kalem gönderildi`
         : approved
-          ? `${approved} kayıt ölçüm ortağında`
-          : 'Girilmedi',
+          ? en ? `${approved} records at the measurement partner` : `${approved} kayıt ölçüm ortağında`
+          : t('Girilmedi', 'Not entered'),
     },
     {
       key: 'ok',
-      label: 'Onay',
+      label: t('Onay', 'Approval'),
       state: problems ? 'blocked' : approved ? 'done' : accepted ? 'current' : 'upcoming',
       status: problems
-        ? `${problems} kayıt işlem bekliyor`
+        ? en ? `${problems} records need attention` : `${problems} kayıt işlem bekliyor`
         : approved
-          ? `${approved} onaylı kayıt`
+          ? en ? `${approved} approved records` : `${approved} onaylı kayıt`
           : accepted
-            ? 'Ölçüm ortağında onay bekleniyor'
+            ? t('Ölçüm ortağında onay bekleniyor', 'Awaiting approval by the measurement partner')
             : '—',
     },
     detail?.measurement_id
-      ? { key: 'calc', label: 'Hesap', state: 'done', status: 'Kaydedilmiş hesap var' }
+      ? { key: 'calc', label: t('Hesap', 'Calculation'), state: 'done', status: t('Kaydedilmiş hesap var', 'Saved calculation available') }
       : waitingFactor.length
-        ? { key: 'calc', label: 'Hesap', state: 'blocked', status: `Faktör bekleniyor: ${waitingFactor.join(', ')}` }
-        : { key: 'calc', label: 'Hesap', state: approved && occ ? 'current' : 'upcoming', status: approved && occ ? 'Hesaplanabilir' : 'Kayıtlar onaylanınca' },
+        ? { key: 'calc', label: t('Hesap', 'Calculation'), state: 'blocked', status: `${t('Faktör bekleniyor:', 'Waiting for a factor:')} ${waitingFactor.join(', ')}` }
+        : { key: 'calc', label: t('Hesap', 'Calculation'), state: approved && occ ? 'current' : 'upcoming', status: approved && occ ? t('Hesaplanabilir', 'Ready to calculate') : t('Kayıtlar onaylanınca', 'Once records are approved') },
     stored?.is_active
-      ? { key: 'pub', label: 'Misafir ekranı', state: 'done', status: 'Bu dönemin ölçümü yayında' }
-      : { key: 'pub', label: 'Misafir ekranı', state: 'upcoming', status: 'Hesap sonrası yayına alınır' },
+      ? { key: 'pub', label: t('Misafir ekranı', 'Guest screen'), state: 'done', status: t('Bu dönemin ölçümü yayında', 'This period’s measurement is live') }
+      : { key: 'pub', label: t('Misafir ekranı', 'Guest screen'), state: 'upcoming', status: t('Hesap sonrası yayına alınır', 'Published after calculation') },
   ];
 }
 
@@ -144,14 +149,18 @@ function steps(
  * önizleme: hiçbir şey gönderilmez). Hesap sonucu ve yayın sonraki adımdadır.
  */
 export function PeriodView(p: PeriodViewProps) {
-  const title = `${formatPeriod(p.period)} verileri`;
+  const locale = p.locale ?? 'tr';
+  const t = (tr: string, en: string) => tx(locale, tr, en);
+  const QTY = qtyFormat(locale);
+  const periodLabel = formatPeriod(p.period, locale);
+  const title = locale === 'en' ? `${periodLabel} data` : `${periodLabel} verileri`;
   const header = (
     <PageHeader
       size="compact"
-      eyebrow={<><Link href={p.links.list} className={styles.crumb}>Karbon ölçümü</Link> / Dönem</>}
+      eyebrow={<><Link href={p.links.list} className={styles.crumb}>{t('Karbon ölçümü', 'Carbon measurement')}</Link> / {t('Dönem', 'Period')}</>}
       title={title}
-      description="Doluluğu kaydedin, aylık tüketimi ölçüm ortağına gönderin. Onaylanan kayıtlarla dönemi hesaplayıp sonucu misafir ekranına alabilirsiniz."
-      actions={<ButtonLink href={p.links.list} variant="secondary">Tüm dönemler</ButtonLink>}
+      description={t('Doluluğu kaydedin, aylık tüketimi ölçüm ortağına gönderin. Onaylanan kayıtlarla dönemi hesaplayıp sonucu misafir ekranına alabilirsiniz.', 'Save occupancy and send monthly consumption to the measurement partner. With the approved records you can calculate the period and publish the result to the guest screen.')}
+      actions={<ButtonLink href={p.links.list} variant="secondary">{t('Tüm dönemler', 'All periods')}</ButtonLink>}
     />
   );
 
@@ -161,9 +170,9 @@ export function PeriodView(p: PeriodViewProps) {
         {header}
         <Card>
           <EmptyState
-            title={p.editability === 'future' ? 'Bu ay henüz başlamadı' : 'Ay sürüyor'}
-            description="Veriler ay tamamlandıktan sonra girilebilir; faturalar ve doluluk raporu ay sonunda kesinleşir."
-            actions={<ButtonLink href={p.links.list}>Dönemlere dön</ButtonLink>}
+            title={p.editability === 'future' ? t('Bu ay henüz başlamadı', 'This month has not started yet') : t('Ay sürüyor', 'Month in progress')}
+            description={t('Veriler ay tamamlandıktan sonra girilebilir; faturalar ve doluluk raporu ay sonunda kesinleşir.', 'Data can be entered once the month is complete; invoices and the occupancy report are final at month end.')}
+            actions={<ButtonLink href={p.links.list}>{t('Dönemlere dön', 'Back to periods')}</ButtonLink>}
           />
         </Card>
       </>
@@ -173,52 +182,52 @@ export function PeriodView(p: PeriodViewProps) {
   const occReady = p.status ? canSaveOccupancy(p.status) : null;
   const occDisabled = p.isDemo || !p.detail || !!(occReady && !occReady.ready);
   const occDisabledReason = p.isDemo
-    ? 'Demo hesabında veri kaydedilemez.'
+    ? t('Demo hesabında veri kaydedilemez.', 'Data cannot be saved in the demo account.')
     : occReady && !occReady.ready
-      ? readinessText(occReady)
+      ? readinessText(occReady, locale)
       : null;
   const readiness = p.status ? canSubmit(p.status) : null;
   const linkMissing = isLinkMissing(readiness);
-  const notReady = readiness && !readiness.ready ? (linkMissing ? LINK_MISSING_SHORT : readinessText(readiness)) : null;
+  const notReady = readiness && !readiness.ready ? (linkMissing ? linkMissingShort(locale) : readinessText(readiness, locale)) : null;
   const records = p.detail?.records ?? [];
   const uncertain = records.filter((r) => isSafeRetry(r, p.now));
   const formDisabled = p.isDemo || !!notReady || !p.detail || !p.items;
-  const disabledReason = p.isDemo ? 'Demo hesabında veri gönderilemez.' : notReady;
+  const disabledReason = p.isDemo ? t('Demo hesabında veri gönderilemez.', 'Data cannot be submitted in the demo account.') : notReady;
   const calcReady = p.status ? canCalculate(p.status) : null;
   const calcDisabled = p.isDemo
-    ? 'Demo hesabında hesaplama yapılamaz.'
+    ? t('Demo hesabında hesaplama yapılamaz.', 'Calculations cannot be run in the demo account.')
     : !p.status
-      ? 'Bağlantı durumu alınamadığı için hesaplanamıyor.'
+      ? t('Bağlantı durumu alınamadığı için hesaplanamıyor.', 'Cannot calculate because the connection status could not be loaded.')
       : calcReady && !calcReady.ready
-        ? isLinkMissing(calcReady) ? LINK_MISSING_SHORT : readinessText(calcReady)
+        ? isLinkMissing(calcReady) ? linkMissingShort(locale) : readinessText(calcReady, locale)
         : null;
   const itemName = (r: ActivityRecord) =>
-    p.items?.find((i) => i.id === r.item_id)?.name ?? r.item_name ?? 'Kalem';
+    p.items?.find((i) => i.id === r.item_id)?.name ?? r.item_name ?? t('Kalem', 'Item');
 
   return (
     <>
       {header}
       <div className={styles.stack}>
-        {p.statusError && <Notice tone="warning" title="Bağlantı durumu alınamadı">{p.statusError}</Notice>}
-        {p.detailError && <Notice tone="danger" title="Dönem bilgisi alınamadı">{p.detailError}</Notice>}
+        {p.statusError && <Notice tone="warning" title={t('Bağlantı durumu alınamadı', 'The connection status could not be loaded')}>{p.statusError}</Notice>}
+        {p.detailError && <Notice tone="danger" title={t('Dönem bilgisi alınamadı', 'The period details could not be loaded')}>{p.detailError}</Notice>}
         {p.itemsError && (
-          <Notice tone="warning" title="Kalemler alınamadı">
-            {p.itemsError} Kalemler gelmeden tüketim girilemez; gönderilmiş kayıtlar aşağıda.
+          <Notice tone="warning" title={t('Kalemler alınamadı', 'The items could not be loaded')}>
+            {p.itemsError} {t('Kalemler gelmeden tüketim girilemez; gönderilmiş kayıtlar aşağıda.', 'Consumption cannot be entered until the items load; submitted records are listed below.')}
           </Notice>
         )}
         {linkMissing && readiness && !readiness.ready && (
-          <Notice tone="info" title="Ölçüm ortağı bağlantısı yok">
-            {readinessText(readiness)} Bu sırada doluluğu kaydedebilir ve tesis profilini doldurabilirsiniz; destek için Green Gold ekibine yazın.
+          <Notice tone="info" title={t('Ölçüm ortağı bağlantısı yok', 'No measurement partner connection')}>
+            {readinessText(readiness, locale)} {t('Bu sırada doluluğu kaydedebilir ve tesis profilini doldurabilirsiniz; destek için Green Gold ekibine yazın.', 'Meanwhile you can save occupancy and complete the property profile; contact the Green Gold team for support.')}
           </Notice>
         )}
         {p.status?.schema_ready && !p.status.profile && (
-          <Notice tone="info" actions={<ButtonLink href={p.links.profile} size="sm" variant="secondary">Tesis profili</ButtonLink>}>
-            Doluluk üst sınırı ve hesaplama için tesis profilini doldurun.
+          <Notice tone="info" actions={<ButtonLink href={p.links.profile} size="sm" variant="secondary">{t('Tesis profili', 'Property profile')}</ButtonLink>}>
+            {t('Doluluk üst sınırı ve hesaplama için tesis profilini doldurun.', 'Complete the property profile to set the occupancy limit and run calculations.')}
           </Notice>
         )}
 
         <Card className={styles.stepperCard}>
-          <Stepper label="Dönem adımları" steps={steps(p.detail, p.providerRecords, p.stored, p.items, p.now)} />
+          <Stepper label={t('Dönem adımları', 'Period steps')} steps={steps(p.detail, p.providerRecords, p.stored, p.items, p.now, locale)} />
         </Card>
 
         {p.detail && (
@@ -246,25 +255,25 @@ export function PeriodView(p: PeriodViewProps) {
         <Card as="section" aria-labelledby="sent-title">
           <CardHeader
             id="sent-title"
-            title="3 · Panelden gönderdikleriniz"
-            description="Bu panelden ölçüm ortağına iletilen kayıtlar ve iletim durumu. “Alındı”, kaydın ulaştığını gösterir; onay ölçüm ortağında ayrıca yapılır ve onaylı kayıtlar 4. bölümde listelenir."
+            title={t('3 · Panelden gönderdikleriniz', '3 · What you sent from the dashboard')}
+            description={t('Bu panelden ölçüm ortağına iletilen kayıtlar ve iletim durumu. “Alındı”, kaydın ulaştığını gösterir; onay ölçüm ortağında ayrıca yapılır ve onaylı kayıtlar 4. bölümde listelenir.', 'Records sent from this dashboard to the measurement partner and their delivery status. “Received” means the record arrived; approval happens separately at the measurement partner, and approved records are listed in section 4.')}
           />
           {uncertain.length > 0 && (
             <ResendUncertainForm count={uncertain.length} disabled={formDisabled} action={p.actions?.resend} />
           )}
           <DataTable<ActivityRecord>
-            caption={`${formatPeriod(p.period)} gönderilen kayıtlar`}
+            caption={locale === 'en' ? `${periodLabel} submitted records` : `${periodLabel} gönderilen kayıtlar`}
             captionHidden
             rows={records}
             rowKey={(r) => r.id}
-            emptyText="Bu ay için henüz kayıt gönderilmedi."
+            emptyText={t('Bu ay için henüz kayıt gönderilmedi.', 'No records have been submitted for this month yet.')}
             columns={[
               {
                 key: 'name',
-                header: 'Kalem',
+                header: t('Kalem', 'Item'),
                 primary: true,
                 cell: (r) => {
-                  const note = recordNote(r, p.now);
+                  const note = recordNote(r, p.now, locale);
                   return (
                     <>
                       {itemName(r)}
@@ -275,32 +284,33 @@ export function PeriodView(p: PeriodViewProps) {
                   );
                 },
               },
-              { key: 'qty', header: 'Miktar', align: 'end', cell: (r) => `${QTY.format(r.quantity)} ${uomLabel(r.uom)}` },
+              { key: 'qty', header: t('Miktar', 'Amount'), align: 'end', cell: (r) => `${QTY.format(r.quantity)} ${uomLabel(r.uom, locale)}` },
               {
                 key: 'st',
-                header: 'Durum',
+                header: t('Durum', 'Status'),
                 cell: (r) => {
-                  const v = recordStatusView(recordDisplayStatus(r, p.now));
+                  const v = recordStatusView(recordDisplayStatus(r, p.now), locale);
                   return <StatusPill tone={v.tone}>{v.label}</StatusPill>;
                 },
               },
             ]}
           />
           <p className={`${styles.small} ${styles.gapTop}`}>
-            Hesapta kullanılan onaylı kayıtlar bir sonraki bölümdedir. <Link className={styles.textLink} href={p.links.list}>Dönemlere dön <IconArrow /></Link>
+            {t('Hesapta kullanılan onaylı kayıtlar bir sonraki bölümdedir.', 'The approved records used in the calculation are in the next section.')} <Link className={styles.textLink} href={p.links.list}>{t('Dönemlere dön', 'Back to periods')} <IconArrow /></Link>
           </p>
         </Card>
 
         <ProviderRecordsView
-          periodLabel={formatPeriod(p.period)}
+          periodLabel={periodLabel}
           records={p.providerRecords ?? null}
           error={p.providerRecordsError ?? null}
+          locale={locale}
         />
 
         <CalculationPanel
           key={p.stored?.id ?? 'none'}
           period={p.period}
-          periodLabel={formatPeriod(p.period)}
+          periodLabel={periodLabel}
           occupied={p.detail?.occupied_room_nights ?? null}
           current={p.current}
           hasStoredMeasurement={!!p.detail?.measurement_id}
@@ -318,6 +328,7 @@ export function PeriodView(p: PeriodViewProps) {
             error={p.versionsError ?? null}
             viewingId={p.viewingVersionId ?? null}
             links={{ version: p.versionHref }}
+            locale={locale}
           />
         )}
       </div>
