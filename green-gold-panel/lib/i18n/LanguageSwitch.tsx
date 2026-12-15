@@ -1,6 +1,5 @@
 'use client';
 
-import NextLink from 'next/link';
 import { Suspense } from 'react';
 import { usePathname, useSearchParams } from 'next/navigation';
 import { switchLocalePath, type Locale } from './locale';
@@ -36,7 +35,8 @@ function Switch({ tone = 'light', className = '', search }: SwitchProps & { sear
     const on = tone === 'dark' ? 'bg-white text-[var(--ds-palette-pine-900,#0b393a)]' : 'bg-[var(--ds-palette-pine-700,#0f5b52)] text-white';
     const off = tone === 'dark' ? 'text-white/80 hover:text-white' : 'text-[var(--ds-color-text-muted,#5b6b66)] hover:text-[var(--ds-color-heading,#0b393a)]';
     return (
-      <NextLink
+      // Tam sayfa yüklemesi: <html lang>, başlıklar ve sunucu bileşenleri yeni dilde yeniden çizilir.
+      <a
         key={target}
         href={switchLocalePath(current, target)}
         hrefLang={target}
@@ -44,10 +44,9 @@ function Switch({ tone = 'light', className = '', search }: SwitchProps & { sear
         aria-current={active ? 'true' : undefined}
         aria-label={full}
         className={`${base} ${active ? on : off}`}
-        prefetch={false}
       >
         {label}
-      </NextLink>
+      </a>
     );
   };
   const border = tone === 'dark' ? 'border-white/25' : 'border-[var(--ds-color-border,#dfe6e2)]';
