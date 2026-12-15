@@ -232,11 +232,11 @@
 .partnersBadge { display: inline-flex; align-items: center; gap: 8px; margin: 0; padding: 6px 14px 6px 8px; border-radius: 999px; border: 1px solid var(--ds-color-border-strong); background: #fff; font-size: 0.8125rem; font-weight: 600; color: var(--ds-color-heading); }
 .partnersTitle { margin: 20px auto 0; max-width: 30ch; font-size: clamp(1.5rem, 1.1rem + 1.2vw, 2rem); font-weight: 400; letter-spacing: -0.05em; line-height: 1.2; color: var(--ds-color-heading); }
 .partnersTitle strong { font-weight: 600; }
-.partnerGrid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; max-width: 900px; margin: 36px auto 0; padding: 0; list-style: none; }
+.partnerGrid { display: flex; flex-wrap: wrap; justify-content: center; gap: 20px; max-width: 900px; margin: 36px auto 0; padding: 0; list-style: none; }
 .partnerGrid li { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; min-height: 128px; padding: 22px; border-radius: 16px; border: 1px solid var(--ds-color-border); background: #fff; }
 .partnerGrid span { font-size: 0.75rem; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ds-color-text-muted); }
 .partnerLogo { max-width: 190px; object-fit: contain; }
-.partnerGrid li { min-height: 140px; }
+.partnerGrid li { flex: 0 1 300px; min-height: 140px; }
 .partnerGrid span { font-size: 0.8125rem; }
 
 /* ---- İlkeler + teras ---- */
@@ -252,7 +252,7 @@
   .guestStage { min-height: 0; }
 }
 @media (max-width: 767px) {
-  .partnerGrid { grid-template-columns: 1fr; }
+  .partnerGrid li { flex-basis: 100%; }
   .partnerGrid li { min-height: 104px; }
   .footerInner { grid-template-columns: 1fr 1fr; padding: 48px 18px 32px; }
   .footerBrand { grid-column: 1 / -1; }
