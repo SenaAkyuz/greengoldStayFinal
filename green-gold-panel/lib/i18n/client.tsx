@@ -10,8 +10,14 @@ export function LocaleProvider({ locale, children }: { locale: Locale; children:
   return <LocaleContext.Provider value={locale}>{children}</LocaleContext.Provider>;
 }
 
+/**
+ * Geçerli dil. Adresten okunur: kök yerleşim istemci içi gezinmede yeniden
+ * çizilmediği için sağlayıcıdaki değer eski dilde kalabilir.
+ */
 export function useLocale(): Locale {
-  return useContext(LocaleContext);
+  const fromServer = useContext(LocaleContext);
+  const pathname = usePathname();
+  return pathname ? splitLocale(pathname).locale : fromServer;
 }
 
 /** Dil öneki olmadan geçerli yol (menüde etkin bağlantı için). */
