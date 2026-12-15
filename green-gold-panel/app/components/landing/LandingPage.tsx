@@ -103,7 +103,7 @@ export function LandingPage({ locale = 'tr' }: { locale?: Locale }) {
               {t('GreenGold Stay ekosistemi', 'The GreenGold Stay ecosystem')}
             </p>
             <h2 id="partners-title" className={styles.partnersTitle}>
-              {en ? <>Organisations <strong>we work with</strong></> : <>Birlikte çalıştığımız <strong>kuruluşlar</strong></>}
+              {en ? <>Our <strong>partners</strong></> : <>İş <strong>Ortaklarımız</strong></>}
             </h2>
             <ul className={styles.partnerGrid}>
               {PUBLISHED_PARTNERS.map((p) => (
