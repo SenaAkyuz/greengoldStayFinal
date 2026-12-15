@@ -25,6 +25,8 @@ import {
   userMessage,
   type EntryState,
 } from '@/lib/connecthub';
+import { getLocale } from '@/lib/i18n/server';
+import { tx } from '@/lib/i18n/locale';
 
 /**
  * Karbon ölçümü — dönem gönderim eylemleri (Server Action).
@@ -40,13 +42,15 @@ async function prepare(period: string, kind: 'submit' | 'calculate' | 'occupancy
   | { ok: false; state: EntryState }
   | { ok: true; token: string; lockScope: string; maxOccupancy?: number }
 > {
+  const locale = await getLocale();
+  const t = (tr: string, en: string) => tx(locale, tr, en);
   if (!isValidPeriod(period)) {
-    return { ok: false, state: { status: 'error', message: 'Geçersiz dönem.' } };
+    return { ok: false, state: { status: 'error', message: t('Geçersiz dönem.', 'Invalid period.') } };
   }
   if (periodEditability(period, new Date()) !== 'open') {
     return {
       ok: false,
-      state: { status: 'error', message: 'Bu ay henüz tamamlanmadı; veriler ay bittikten sonra gönderilebilir.' },
+      state: { status: 'error', message: t('Bu ay henüz tamamlanmadı; veriler ay bittikten sonra gönderilebilir.', 'This month is not complete yet; data can be sent once the month ends.') },
     };
   }
   const supabase = await createClient();
@@ -54,11 +58,11 @@ async function prepare(period: string, kind: 'submit' | 'calculate' | 'occupancy
     data: { session },
   } = await supabase.auth.getSession();
   const token = session?.access_token;
-  if (!token) return { ok: false, state: { status: 'error', message: 'Oturum bulunamadı, tekrar giriş yapın.' } };
+  if (!token) return { ok: false, state: { status: 'error', message: t('Oturum bulunamadı, tekrar giriş yapın.', 'Session not found; please sign in again.') } };
 
   const status = await connecthub.status(token);
   if (status.error || !status.data) {
-    return { ok: false, state: { status: 'error', message: userMessage(status) } };
+    return { ok: false, state: { status: 'error', message: userMessage(status, locale) } };
   }
   const ready =
     kind === 'submit'
@@ -66,7 +70,7 @@ async function prepare(period: string, kind: 'submit' | 'calculate' | 'occupancy
       : kind === 'occupancy'
         ? canSaveOccupancy(status.data)
         : canCalculate(status.data);
-  if (!ready.ready) return { ok: false, state: { status: 'error', message: readinessText(ready)! } };
+  if (!ready.ready) return { ok: false, state: { status: 'error', message: readinessText(ready, locale)! } };
   return {
     ok: true,
     token,
@@ -93,14 +97,16 @@ export async function saveOccupancyAction(
 ): Promise<EntryState> {
   const ctx = await prepare(period, 'occupancy');
   if (!ctx.ok) return ctx.state;
+  const locale = await getLocale();
   const outcome = await saveOccupancyOnly({
+    locale,
     token: ctx.token,
     period,
     occupancy: formData.get('occupancy')?.toString() ?? '',
     maxOccupancy: ctx.maxOccupancy,
   });
   if (outcome.kind === 'saved') refresh(period);
-  return occupancyStateFromOutcome(outcome);
+  return occupancyStateFromOutcome(outcome, locale);
 }
 
 /**
@@ -114,7 +120,9 @@ export async function submitPeriodEntries(
 ): Promise<EntryState> {
   const ctx = await prepare(period);
   if (!ctx.ok) return ctx.state;
+  const locale = await getLocale();
   const outcome = await submitPlannedPeriod({
+    locale,
     token: ctx.token,
     lockScope: ctx.lockScope,
     period,
@@ -123,7 +131,7 @@ export async function submitPeriodEntries(
     confirmCorrections: formData.get('confirmCorrections') === '1',
   });
   if (outcome.kind === 'sent' || outcome.kind === 'occupancy_saved') refresh(period);
-  return entryStateFromOutcome(outcome);
+  return entryStateFromOutcome(outcome, locale);
 }
 
 /** Sonucu belirsiz / takılmış kayıtları kayıtlı değerleriyle yeniden gönderir. */
@@ -134,12 +142,13 @@ export async function resendUncertain(
 ): Promise<EntryState> {
   const ctx = await prepare(period);
   if (!ctx.ok) return ctx.state;
-  const outcome = await resendUncertainRecords({ token: ctx.token, lockScope: ctx.lockScope, period });
+  const locale = await getLocale();
+  const outcome = await resendUncertainRecords({ token: ctx.token, lockScope: ctx.lockScope, period, locale });
   if (outcome.kind === 'sent') refresh(period);
   if (outcome.kind === 'nothing_to_send') {
-    return { status: 'info', message: 'Yeniden gönderilecek belirsiz kayıt kalmadı.' };
+    return { status: 'info', message: tx(locale, 'Yeniden gönderilecek belirsiz kayıt kalmadı.', 'There are no records with an unknown outcome left to re-send.') };
   }
-  return entryStateFromOutcome(outcome);
+  return entryStateFromOutcome(outcome, locale);
 }
 
 /**
@@ -155,7 +164,7 @@ export async function calculatePeriodAction(
   const ctx = await prepare(period, 'calculate');
   if (!ctx.ok) return { status: 'error', message: ctx.state.message };
   const res = await connecthub.calculate(ctx.token, period);
-  if (res.error || !res.data) return { status: 'error', message: userMessage(res) };
+  if (res.error || !res.data) return { status: 'error', message: userMessage(res, await getLocale()) };
   if (res.data.status === 'calculated') refresh(period);
   return { status: 'result', result: res.data };
 }
@@ -174,24 +183,26 @@ export async function publishMeasurementAction(
   _prev: PublishState,
   formData: FormData,
 ): Promise<PublishState> {
+  const locale = await getLocale();
+  const t = (tr: string, en: string) => tx(locale, tr, en);
   const measurementId = formData.get('measurementId')?.toString() ?? '';
-  if (!/^[0-9a-f-]{36}$/i.test(measurementId)) return { status: 'error', message: 'Geçersiz ölçüm.' };
+  if (!/^[0-9a-f-]{36}$/i.test(measurementId)) return { status: 'error', message: t('Geçersiz ölçüm.', 'Invalid measurement.') };
   const ctx = await prepare(period, 'calculate');
   if (!ctx.ok) return { status: 'error', message: ctx.state.message };
   const res = await connecthub.calculate(ctx.token, period);
-  if (res.error || !res.data) return { status: 'error', message: userMessage(res) };
+  if (res.error || !res.data) return { status: 'error', message: userMessage(res, locale) };
   const gate = publishGate(res.data);
-  if (!gate.allowed) return { status: 'error', message: publishGateText(gate)! };
+  if (!gate.allowed) return { status: 'error', message: publishGateText(gate, locale)! };
   if (res.data.status !== 'calculated' || res.data.measurement_id !== measurementId) {
     return {
       status: 'error',
-      message: 'Veriler değişmiş; yayına almadan önce dönemi yeniden hesaplayın.',
+      message: t('Veriler değişmiş; yayına almadan önce dönemi yeniden hesaplayın.', 'The data has changed; recalculate the period before publishing.'),
     };
   }
   const act = await activateCarbonMeasurement(ctx.token, measurementId);
   if (act.error || !act.data) {
-    return { status: 'error', message: userMessage({ code: act.code ?? null, status: null, error: act.error }) };
+    return { status: 'error', message: userMessage({ code: act.code ?? null, status: null, error: act.error }, locale) };
   }
   refresh(period);
-  return { status: 'success', message: 'Ölçüm misafir ekranına alındı. Yeni katkı tutarı widget’ta kullanılıyor.' };
+  return { status: 'success', message: t('Ölçüm misafir ekranına alındı. Yeni katkı tutarı widget’ta kullanılıyor.', 'The measurement has been published to the guest screen. The widget now uses the new contribution.') };
 }

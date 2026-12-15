@@ -5,9 +5,13 @@ import { PageHeader, Notice } from '../components/ui';
 import { HotelPanelFrame } from '../components/panel/HotelPanelFrame';
 import { ConnectHubSettingsView } from '../components/panel/ConnectHubSettingsView';
 import { SettingsForm } from '../components/SettingsForm';
+import { getLocale } from '@/lib/i18n/server';
+import { tx } from '@/lib/i18n/locale';
 
 export default async function SettingsPage() {
   const token = await requireAccessToken();
+  const locale = await getLocale();
+  const t = (tr: string, en: string) => tx(locale, tr, en);
 
   // providerStatus hatası ekranı BOZMAZ: sağlayıcı paneli null durumla
   // "bekleniyor" gösterir, mevcut hesaplayıcılar etkilenmez.
@@ -27,31 +31,31 @@ export default async function SettingsPage() {
     <HotelPanelFrame
       hotelName={hotel?.hotel_name}
       city={hotel?.city}
-      title="Ayarlar"
+      title={t('Ayarlar', 'Settings')}
       isDemo={hotel?.role === 'demo_viewer'}
     >
       <div className="gg-page gg-page--framed">
         <PageHeader
           size="compact"
-          eyebrow="Otel yapılandırması"
-          title="Ayarlar"
-          description={<>Otel bilgileri, karbon değeri ve oda-gece başına katkı hesabı</>}
+          eyebrow={t('Otel yapılandırması', 'Hotel configuration')}
+          title={t('Ayarlar', 'Settings')}
+          description={<>{t('Otel bilgileri, karbon değeri ve oda-gece başına katkı hesabı', 'Hotel details, carbon value and the contribution per room-night')}</>}
         />
 
         {hotelRes.error && (
           <Notice tone="warning" className="mt-6">
-            Ayarlar yüklenemedi: {hotelRes.error}. API sunucusunun çalıştığından
-            emin olun.
+            {t('Ayarlar yüklenemedi:', 'Settings could not be loaded:')} {hotelRes.error}. {t('API sunucusunun çalıştığından emin olun.', 'Make sure the API server is running.')}
           </Notice>
         )}
 
         <div className="mt-6">
           <ConnectHubSettingsView
             status={chStatusRes.data}
-            statusError={chStatusRes.error ? userMessage(chStatusRes) : null}
+            statusError={chStatusRes.error ? userMessage(chStatusRes, locale) : null}
             periods={chPeriodsRes.data}
             year={year}
             links={{ measurement: '/karbon-olcumu', profile: '/tesis-profili', period: (p) => `/karbon-olcumu/${p}` }}
+            locale={locale}
           />
         </div>
 

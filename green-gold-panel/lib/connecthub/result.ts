@@ -27,6 +27,8 @@ import type {
   StoredMeasurement,
   StoredMeasurementChange,
 } from './types';
+import { intlLocale, tx, type Locale } from '../i18n/locale';
+import { coverageLabel, serverText } from './server-text';
 
 const BLOCKING_TEXT: Record<BlockingCode, string> = {
   ITEM_NOT_IN_PACKAGE: 'Bu kalem ölçüm ortağının faktör paketinde yok.',
@@ -44,18 +46,39 @@ const BLOCKING_TEXT: Record<BlockingCode, string> = {
 /**
  * Backend'in bilinen bekleme nedenleri panel diliyle; tanınmayan metin aynen.
  */
-export function pendingReason(reason: string): string {
+export function pendingReason(reason: string, locale: Locale = 'tr'): string {
   if (/sonucu belli değil|sonucu belirsiz/i.test(reason)) {
-    return 'Gönderim sonucu belirsiz; dönem sayfasında güvenle yeniden gönderin.';
+    return tx(locale, 'Gönderim sonucu belirsiz; dönem sayfasında güvenle yeniden gönderin.', 'The submission outcome is unknown; you can safely re-send it on the period page.');
   }
-  if (/onay bekliyor/i.test(reason)) return 'Ölçüm ortağımızda onay bekliyor.';
-  return reason;
+  if (/onay bekliyor/i.test(reason)) return tx(locale, 'Ölçüm ortağımızda onay bekliyor.', 'Awaiting approval by our measurement partner.');
+  return serverText(reason, locale);
 }
 
-export function blockingText(code: string, providerReason?: string | null): string {
-  if (code === 'FACTOR_NOT_AVAILABLE' && providerReason) return providerFactorReasonText(providerReason);
-  return BLOCKING_TEXT[code as BlockingCode] ?? 'Bu kalem için faktör uygulanamadı.';
+const BLOCKING_TEXT_EN: Record<BlockingCode, string> = {
+  ITEM_NOT_IN_PACKAGE: 'This item is not in the measurement partner’s factor package.',
+  UOM_UNKNOWN: 'The record’s unit is not defined in the factor package.',
+  NO_MAPPING: 'There is no factor mapping for this item that fits your property.',
+  OPTION_REQUIRED: 'This item needs a fuel/type choice; records without that choice cannot be calculated.',
+  FACTOR_NOT_AVAILABLE: 'No emission factor is available for this item.',
+  FACTOR_MISSING: 'The mapped factor was not found in the package.',
+  UOM_CONVERSION_UNSUPPORTED: 'The record’s unit cannot be converted to the factor’s unit.',
+  NO_FACTOR_VALUE: 'The factor has no value defined.',
+  PERIOD_OUTSIDE_INVENTORY: 'The record’s period is outside the factor inventory year.',
+  INVALID_QUANTITY: 'The record’s amount is invalid.',
+};
+
+export function blockingText(code: string, providerReason?: string | null, locale: Locale = 'tr'): string {
+  if (code === 'FACTOR_NOT_AVAILABLE' && providerReason) return providerFactorReasonText(providerReason, locale);
+  return (locale === 'en' ? BLOCKING_TEXT_EN : BLOCKING_TEXT)[code as BlockingCode] ?? tx(locale, 'Bu kalem için faktör uygulanamadı.', 'A factor could not be applied to this item.');
 }
+
+const COUNTRY_VIEW_EN: Record<LineCountryStatus, string> = {
+  country_match: 'Country matches',
+  country_independent: 'Country-independent',
+  provider_matched: 'Matched by partner',
+  country_mismatch: 'Another country’s factor',
+  country_unverified: 'Country not verified',
+};
 
 const COUNTRY_VIEW: Record<LineCountryStatus, { label: string; tone: UiTone }> = {
   country_match: { label: 'Ülke uygun', tone: 'success' },
@@ -65,43 +88,45 @@ const COUNTRY_VIEW: Record<LineCountryStatus, { label: string; tone: UiTone }> =
   country_unverified: { label: 'Ülke doğrulanamadı', tone: 'warning' },
 };
 
-export function countryView(status: LineCountryStatus) {
-  return COUNTRY_VIEW[status];
+export function countryView(status: LineCountryStatus, locale: Locale = 'tr') {
+  return locale === 'en' ? { ...COUNTRY_VIEW[status], label: COUNTRY_VIEW_EN[status] } : COUNTRY_VIEW[status];
 }
 
-export function regionNameTr(code: string | null | undefined): string | null {
+export function regionNameTr(code: string | null | undefined, locale: Locale = 'tr'): string | null {
   if (!code) return null;
   try {
-    return new Intl.DisplayNames(['tr'], { type: 'region' }).of(code.toUpperCase()) ?? code;
+    return new Intl.DisplayNames([locale], { type: 'region' }).of(code.toUpperCase()) ?? code;
   } catch {
     return code;
   }
 }
 
-export function scopeLabel(scope: number | null): string {
-  if (scope === 1) return 'Kapsam 1 · doğrudan';
-  if (scope === 2) return 'Kapsam 2 · satın alınan enerji';
-  if (scope === 3) return 'Kapsam 3 · diğer dolaylı';
-  return 'Kapsam belirtilmemiş';
+export function scopeLabel(scope: number | null, locale: Locale = 'tr'): string {
+  const t = (tr: string, en: string) => tx(locale, tr, en);
+  if (scope === 1) return t('Kapsam 1 · doğrudan', 'Scope 1 · direct');
+  if (scope === 2) return t('Kapsam 2 · satın alınan enerji', 'Scope 2 · purchased energy');
+  if (scope === 3) return t('Kapsam 3 · diğer dolaylı', 'Scope 3 · other indirect');
+  return t('Kapsam belirtilmemiş', 'No scope specified');
 }
 
-const nf = (min: number, max: number) =>
-  new Intl.NumberFormat('tr-TR', { minimumFractionDigits: min, maximumFractionDigits: max });
+const nf = (min: number, max: number, locale: Locale = 'tr') =>
+  new Intl.NumberFormat(intlLocale(locale), { minimumFractionDigits: min, maximumFractionDigits: max });
 
 /** kg → okunur ("469,7 kg CO₂e" / "35,35 t CO₂e"). */
-export function emission(kg: number): string {
-  return Math.abs(kg) >= 1000 ? `${nf(2, 2).format(kg / 1000)} t CO₂e` : `${nf(1, 1).format(kg)} kg CO₂e`;
+export function emission(kg: number, locale: Locale = 'tr'): string {
+  return Math.abs(kg) >= 1000 ? `${nf(2, 2, locale).format(kg / 1000)} t CO₂e` : `${nf(1, 1, locale).format(kg)} kg CO₂e`;
 }
 
-export function money(amount: number, currency: string): string {
+export function money(amount: number, currency: string, locale: Locale = 'tr'): string {
   try {
-    return new Intl.NumberFormat('tr-TR', { style: 'currency', currency, minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(amount);
+    return new Intl.NumberFormat(intlLocale(locale), { style: 'currency', currency, minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(amount);
   } catch {
-    return `${nf(2, 2).format(amount)} ${currency}`;
+    return `${nf(2, 2, locale).format(amount)} ${currency}`;
   }
 }
 
-const percent = (ratio: number) => `%${nf(0, 1).format(ratio * 100)}`;
+const percent = (ratio: number, locale: Locale = 'tr') =>
+  locale === 'en' ? `${nf(0, 1, locale).format(ratio * 100)}%` : `%${nf(0, 1).format(ratio * 100)}`;
 
 export interface ResultLine {
   record_id: string;
@@ -160,28 +185,43 @@ export interface ResultModel {
   gateText: string | null;
 }
 
-function lineModel(line: CalculationLine, country: ResultLine['country']): ResultLine {
+function lineModel(line: CalculationLine, country: ResultLine['country'], locale: Locale = 'tr'): ResultLine {
+  const t = (tr: string, en: string) => tx(locale, tr, en);
   const src = line.factor_source;
-  const sourceParts = [src ? [src.name, src.version].filter(Boolean).join(' ') : null, line.data_year ? `veri yılı ${line.data_year}` : null]
+  const sourceParts = [src ? [src.name, src.version].filter(Boolean).join(' ') : null, line.data_year ? `${t('veri yılı', 'data year')} ${line.data_year}` : null]
     .filter(Boolean)
     .join(' · ');
   const notes: string[] = [];
-  if (line.excluded) notes.push('Envanter dışı; toplama girmez.');
-  if (line.warnings.includes('FACTOR_YEAR_FALLBACK')) notes.push(line.data_year ? `Kayıt yılının faktörü henüz yok; en güncel yıl (${line.data_year}) kullanıldı.` : 'Kayıt yılının faktörü henüz yok; önceki yılın faktörü kullanıldı.');
-  if (line.company_declared) notes.push('Şirket tarafından beyan edilen faktör.');
-  if (line.biogenic_co2_kg) notes.push(`Biyojenik CO₂ ${emission(line.biogenic_co2_kg)} (kapsam dışı, toplama girmez).`);
+  if (line.excluded) notes.push(t('Envanter dışı; toplama girmez.', 'Outside the inventory; not included in the total.'));
+  if (line.warnings.includes('FACTOR_YEAR_FALLBACK')) {
+    notes.push(
+      line.data_year
+        ? locale === 'en'
+          ? `No factor for the record year yet; the latest year (${line.data_year}) was used.`
+          : `Kayıt yılının faktörü henüz yok; en güncel yıl (${line.data_year}) kullanıldı.`
+        : t('Kayıt yılının faktörü henüz yok; önceki yılın faktörü kullanıldı.', 'No factor for the record year yet; the previous year’s factor was used.'),
+    );
+  }
+  if (line.company_declared) notes.push(t('Şirket tarafından beyan edilen faktör.', 'Company-declared factor.'));
+  if (line.biogenic_co2_kg) {
+    notes.push(
+      locale === 'en'
+        ? `Biogenic CO₂ ${emission(line.biogenic_co2_kg, locale)} (outside scopes, not included in the total).`
+        : `Biyojenik CO₂ ${emission(line.biogenic_co2_kg)} (kapsam dışı, toplama girmez).`,
+    );
+  }
   return {
     record_id: line.record_id,
     name: line.item_name,
-    scope: scopeLabel(line.scope),
-    amount: `${nf(0, 6).format(line.quantity)} ${uomLabel(line.uom)}`,
+    scope: scopeLabel(line.scope, locale),
+    amount: `${nf(0, 6, locale).format(line.quantity)} ${uomLabel(line.uom, locale)}`,
     kg: line.kg_co2e,
-    kgText: emission(line.kg_co2e),
+    kgText: emission(line.kg_co2e, locale),
     excluded: line.excluded,
     factor: line.factor_name,
     factorSource: sourceParts || null,
     factorCredit:
-      [src?.license ? `Lisans: ${src.license}` : null, src?.attribution ? `Atıf: ${src.attribution}` : null]
+      [src?.license ? `${t('Lisans', 'Licence')}: ${src.license}` : null, src?.attribution ? `${t('Atıf', 'Attribution')}: ${src.attribution}` : null]
         .filter(Boolean)
         .join(' · ') || null,
     factorUrl: src?.url && /^https:\/\//i.test(src.url) ? src.url : null,
@@ -190,17 +230,24 @@ function lineModel(line: CalculationLine, country: ResultLine['country']): Resul
   };
 }
 
-function allocationModel(pricing: CalculationPricing, period: string, occupied: number | null) {
-  const perNight = nf(2, 2).format(pricing.coefficient_kg);
-  const amount = money(pricing.amount_per_night, pricing.currency);
+function allocationModel(pricing: CalculationPricing, period: string, occupied: number | null, locale: Locale = 'tr') {
+  const perNight = nf(2, 2, locale).format(pricing.coefficient_kg);
+  const amount = money(pricing.amount_per_night, pricing.currency, locale);
+  const en = locale === 'en';
   return {
-    roomShare: percent(pricing.room_share),
-    guestroomsText: emission(pricing.guestrooms_kg),
+    roomShare: percent(pricing.room_share, locale),
+    guestroomsText: emission(pricing.guestrooms_kg, locale),
     perNightKg: `${perNight} kg CO₂e`,
     amount,
-    pricePerTonne: `${money(pricing.price_per_tonne, pricing.currency)} / t`,
-    occupancy: `%${nf(0, 1).format(pricing.occupancy_percent)}`,
-    sentence:
+    pricePerTonne: `${money(pricing.price_per_tonne, pricing.currency, locale)} / t`,
+    occupancy: en ? `${nf(0, 1, locale).format(pricing.occupancy_percent)}%` : `%${nf(0, 1).format(pricing.occupancy_percent)}`,
+    sentence: en
+      ? `The property’s ${period} emissions are ${emission(pricing.total_kg, locale)}. ` +
+        `By area share, ${percent(pricing.room_share, locale)} of this (${emission(pricing.guestrooms_kg, locale)}) is allocated to guest stays` +
+        (occupied ? ` and divided across ${nf(0, 0, locale).format(occupied)} occupied room-nights` : '') +
+        `: ${perNight} kg CO₂e per room-night. ` +
+        `At ${money(pricing.price_per_tonne, pricing.currency, locale)} per tonne, the contribution per night is ${amount}.`
+      :
       `Tesisin ${period} emisyonu ${emission(pricing.total_kg)}. ` +
       `Alan payına göre bunun ${percent(pricing.room_share)}'i (${emission(pricing.guestrooms_kg)}) konaklamaya düşer` +
       (occupied ? ` ve ${nf(0, 0).format(occupied)} dolu oda-geceye bölünür` : '') +
@@ -213,7 +260,8 @@ function allocationModel(pricing: CalculationPricing, period: string, occupied: 
  * @param periodLabel  ör. "Ekim 2026"
  * @param occupied     dönemin dolu oda-gecesi (cümle için; yoksa null)
  */
-export function explainResult(result: CalculatePeriodResult, periodLabel: string, occupied: number | null): ResultModel {
+export function explainResult(result: CalculatePeriodResult, periodLabel: string, occupied: number | null, locale: Locale = 'tr'): ResultModel {
+  const t = (tr: string, en: string) => tx(locale, tr, en);
   const gate = publishGate(result);
   const base = {
     status: calculationUiStatus(result),
@@ -221,39 +269,43 @@ export function explainResult(result: CalculatePeriodResult, periodLabel: string
     warnings: [] as string[],
     ignored: [] as string[],
     gate,
-    gateText: publishGateText(gate),
+    gateText: publishGateText(gate, locale),
   };
   switch (result.status) {
     case 'awaiting_approval':
       return {
         ...base,
         tone: 'pending',
-        title: 'Onay bekleyen kayıtlar var',
-        message:
+        title: t('Onay bekleyen kayıtlar var', 'Some records are awaiting approval'),
+        message: t(
           'Eksik toplamla yanlış katkı tutarı üretmemek için hesap yapılmadı. Kayıtlar ölçüm ortağımızda onaylanınca yeniden hesaplayın.',
+          'No calculation was run, to avoid producing a wrong contribution from an incomplete total. Recalculate once our measurement partner approves the records.',
+        ),
         pending: result.pending.map((p) => ({
-          name: p.item_name ?? 'Kalem',
-          amount: `${nf(0, 6).format(p.quantity)} ${uomLabel(p.uom)}`,
-          reason: pendingReason(p.reason),
+          name: p.item_name ?? t('Kalem', 'Item'),
+          amount: `${nf(0, 6, locale).format(p.quantity)} ${uomLabel(p.uom, locale)}`,
+          reason: pendingReason(p.reason, locale),
         })),
       };
     case 'no_data':
       return {
         ...base,
         tone: 'neutral',
-        title: 'Hesaplanacak onaylı kayıt yok',
-        message: `${periodLabel} için ölçüm ortağımızda onaylanmış kayıt bulunamadı. Tüketimi gönderip onaylandıktan sonra hesaplayın.`,
+        title: t('Hesaplanacak onaylı kayıt yok', 'No approved records to calculate'),
+        message: locale === 'en'
+          ? `No approved records were found at our measurement partner for ${periodLabel}. Submit consumption and calculate once it is approved.`
+          : `${periodLabel} için ölçüm ortağımızda onaylanmış kayıt bulunamadı. Tüketimi gönderip onaylandıktan sonra hesaplayın.`,
       };
     case 'blocked': {
       const calc = result.calculation;
       return {
         ...base,
         tone: 'danger',
-        title: 'Hesap tamamlanamadı',
+        title: t('Hesap tamamlanamadı', 'The calculation could not be completed'),
         message: calc?.blocking.length
-          ? 'Bazı kalemler için ölçüm ortağının emisyon faktörü uygulanamadı. Varsayılan bir değer kullanılmaz; bu ay için katkı tutarı üretilmedi.'
-          : `${result.reason} Varsayılan bir değer kullanılmaz; bu ay için katkı tutarı üretilmedi.`,
-        blocking: (calc?.blocking ?? []).map((b) => ({ name: b.item_name, text: blockingText(b.code, b.provider_reason) })),
+          ? t('Bazı kalemler için ölçüm ortağının emisyon faktörü uygulanamadı. Varsayılan bir değer kullanılmaz; bu ay için katkı tutarı üretilmedi.', 'The measurement partner’s emission factor could not be applied to some items. No default value is used; no contribution was produced for this month.')
+          : `${serverText(result.reason, locale)} ${t('Varsayılan bir değer kullanılmaz; bu ay için katkı tutarı üretilmedi.', 'No default value is used; no contribution was produced for this month.')}`,
+        blocking: (calc?.blocking ?? []).map((b) => ({ name: b.item_name, text: blockingText(b.code, b.provider_reason, locale) })),
         inventory: calc ? `${calc.inventory.name} (${calc.inventory.year})` : undefined,
       };
     }
@@ -262,42 +314,47 @@ export function explainResult(result: CalculatePeriodResult, periodLabel: string
       const calc = result.calculation;
       const byRecord = new Map(result.country_check.lines.map((l) => [l.record_id, l]));
       const total = calc.total_kg;
-      const share = (kg: number) => (total > 0 ? percent(kg / total) : '—');
+      const share = (kg: number) => (total > 0 ? percent(kg / total, locale) : '—');
       const scopes = [
-        { key: 's1', label: 'Kapsam 1 · doğrudan', kg: calc.scope_totals_kg.scope_1 },
-        { key: 's2', label: 'Kapsam 2 · satın alınan enerji', kg: calc.scope_totals_kg.scope_2 },
-        { key: 's3', label: 'Kapsam 3 · diğer dolaylı', kg: calc.scope_totals_kg.scope_3 },
-        { key: 'sx', label: 'Kapsam belirtilmemiş', kg: calc.scope_totals_kg.unscoped },
+        { key: 's1', label: scopeLabel(1, locale), kg: calc.scope_totals_kg.scope_1 },
+        { key: 's2', label: scopeLabel(2, locale), kg: calc.scope_totals_kg.scope_2 },
+        { key: 's3', label: scopeLabel(3, locale), kg: calc.scope_totals_kg.scope_3 },
+        { key: 'sx', label: scopeLabel(null, locale), kg: calc.scope_totals_kg.unscoped },
       ].filter((s) => s.kg > 0);
       const preview = result.status === 'preview_only';
       return {
         ...base,
         tone: preview ? 'info' : 'success',
-        title: preview ? 'Hesaplandı — yalnız önizleme' : 'Hesaplandı',
+        title: preview ? t('Hesaplandı — yalnız önizleme', 'Calculated — preview only') : t('Hesaplandı', 'Calculated'),
         message: preview
-          ? 'Bir faktörün tesisinizin ülkesine uygunluğu doğrulanamadı. Sonucu inceleyebilirsiniz; ölçüm kaydedilmedi ve misafir ekranına alınamaz.'
+          ? t('Bir faktörün tesisinizin ülkesine uygunluğu doğrulanamadı. Sonucu inceleyebilirsiniz; ölçüm kaydedilmedi ve misafir ekranına alınamaz.', 'A factor could not be confirmed for your property’s country. You can review the result; the measurement was not saved and cannot be published to the guest screen.')
           : result.duplicate
-            ? 'Aynı verilerle daha önce hesaplanmış; yeni ölçüm kaydı oluşturulmadı.'
-            : 'Ölçüm kaydedildi. Misafir ekranındaki katkı, ancak siz yayına aldığınızda değişir.',
+            ? t('Aynı verilerle daha önce hesaplanmış; yeni ölçüm kaydı oluşturulmadı.', 'This was already calculated with the same data; no new measurement record was created.')
+            : t('Ölçüm kaydedildi. Misafir ekranındaki katkı, ancak siz yayına aldığınızda değişir.', 'The measurement was saved. The contribution on the guest screen changes only when you publish it.'),
         totals: {
-          totalText: emission(total),
-          scopes: scopes.map((s) => ({ key: s.key, label: s.label, kgText: emission(s.kg), share: share(s.kg) })),
-          coverage: `Hesap kapsamı: ${calc.coverage.label}.`,
-          biogenic: calc.biogenic_co2_kg > 0 ? `Biyojenik CO₂ ${emission(calc.biogenic_co2_kg)} ayrıca raporlanır; kapsamlar dışındadır.` : null,
+          totalText: emission(total, locale),
+          scopes: scopes.map((s) => ({ key: s.key, label: s.label, kgText: emission(s.kg, locale), share: share(s.kg) })),
+          coverage: `${t('Hesap kapsamı:', 'Calculation coverage:')} ${coverageLabel(calc.coverage, locale)}.`,
+          biogenic: calc.biogenic_co2_kg > 0
+            ? locale === 'en'
+              ? `Biogenic CO₂ of ${emission(calc.biogenic_co2_kg, locale)} is reported separately; it is outside the scopes.`
+              : `Biyojenik CO₂ ${emission(calc.biogenic_co2_kg)} ayrıca raporlanır; kapsamlar dışındadır.`
+            : null,
         },
         lines: calc.lines.map((l) => {
           const c = byRecord.get(l.record_id);
           return lineModel(
             l,
             c
-              ? { ...countryView(c.status), message: c.message, factorCountry: regionNameTr(c.factor_country_code) }
+              ? { ...countryView(c.status, locale), message: serverText(c.message, locale), factorCountry: regionNameTr(c.factor_country_code, locale) }
               : null,
+            locale,
           );
         }),
-        allocation: allocationModel(result.pricing, periodLabel, occupied),
-        countryMessages: result.country_check.messages,
-        warnings: result.pricing.warnings,
-        ignored: result.ignored_records.map((r) => `${r.item_name || r.item} (${r.period}): ${r.reason}`),
+        allocation: allocationModel(result.pricing, periodLabel, occupied, locale),
+        countryMessages: result.country_check.messages.map((m) => serverText(m, locale)),
+        warnings: result.pricing.warnings.map((w) => serverText(w, locale)),
+        ignored: result.ignored_records.map((r) => `${r.item_name || r.item} (${r.period}): ${serverText(r.reason, locale)}`),
         inventory: `${calc.inventory.name} (${calc.inventory.year})`,
         measurementId: result.status === 'calculated' ? result.measurement_id : undefined,
         duplicate: result.status === 'calculated' ? result.duplicate : undefined,
@@ -310,9 +367,11 @@ export function explainResult(result: CalculatePeriodResult, periodLabel: string
 export function priceComparison(
   current: { amount_per_night: number; currency: string; estimated_co2_per_night_kg: number } | null,
   next: CalculationPricing | null,
+  locale: Locale = 'tr',
 ): { current: string | null; next: string | null; changes: boolean } {
-  const cur = current ? `${money(current.amount_per_night, current.currency)} · ${nf(2, 2).format(current.estimated_co2_per_night_kg)} kg CO₂e / oda-gece` : null;
-  const nx = next ? `${money(next.amount_per_night, next.currency)} · ${nf(2, 2).format(next.coefficient_kg)} kg CO₂e / oda-gece` : null;
+  const unit = tx(locale, 'kg CO₂e / oda-gece', 'kg CO₂e / room-night');
+  const cur = current ? `${money(current.amount_per_night, current.currency, locale)} · ${nf(2, 2, locale).format(current.estimated_co2_per_night_kg)} ${unit}` : null;
+  const nx = next ? `${money(next.amount_per_night, next.currency, locale)} · ${nf(2, 2, locale).format(next.coefficient_kg)} ${unit}` : null;
   return {
     current: cur,
     next: nx,
@@ -359,12 +418,17 @@ const CHANGE_TEXT: Record<StoredMeasurementChange, string> = {
   occupancy: 'dolu oda-gece',
   profile: 'tesis profili',
 };
+const CHANGE_TEXT_EN: Record<StoredMeasurementChange, string> = {
+  records: 'consumption records',
+  occupancy: 'occupied room-nights',
+  profile: 'property profile',
+};
 
-export function formatDateTimeTr(iso: string | null | undefined): string | null {
+export function formatDateTimeTr(iso: string | null | undefined, locale: Locale = 'tr'): string | null {
   if (!iso) return null;
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return null;
-  return new Intl.DateTimeFormat('tr-TR', {
+  return new Intl.DateTimeFormat(intlLocale(locale), {
     day: 'numeric',
     month: 'long',
     year: 'numeric',
@@ -395,45 +459,62 @@ export function resultSource(
   shown: CalculatePeriodResult,
   stored: StoredMeasurement | null,
   fromStored: boolean,
+  locale: Locale = 'tr',
 ): ResultSource | null {
+  const en = locale === 'en';
   if (shown.status === 'preview_only') {
-    const savedAt = stored ? formatDateTimeTr(stored.calculated_at) : null;
+    const savedAt = stored ? formatDateTimeTr(stored.calculated_at, locale) : null;
     return {
       kind: 'preview',
-      label: 'Yalnız önizleme · kaydedilmedi',
+      label: en ? 'Preview only · not saved' : 'Yalnız önizleme · kaydedilmedi',
       tone: 'info',
-      detail:
-        'Bu sonuç ölçüm olarak kaydedilmedi ve sayfa yenilenince görünmez. ' +
-        (stored
-          ? `Dönemin kaydedilmiş ölçümü${savedAt ? ` (${savedAt})` : ''} değişmedi.`
-          : 'Bu dönem için kaydedilmiş bir ölçüm yok.'),
+      detail: en
+        ? 'This result was not saved as a measurement and disappears when the page is refreshed. ' +
+          (stored
+            ? `The period’s saved measurement${savedAt ? ` (${savedAt})` : ''} is unchanged.`
+            : 'There is no saved measurement for this period.')
+        : 'Bu sonuç ölçüm olarak kaydedilmedi ve sayfa yenilenince görünmez. ' +
+          (stored
+            ? `Dönemin kaydedilmiş ölçümü${savedAt ? ` (${savedAt})` : ''} değişmedi.`
+            : 'Bu dönem için kaydedilmiş bir ölçüm yok.'),
       staleText: null,
     };
   }
   if (shown.status !== 'calculated') return null;
   const isStored = fromStored || (!!stored && stored.id === shown.measurement_id);
-  const at = isStored && stored ? formatDateTimeTr(stored.calculated_at) : null;
+  const at = isStored && stored ? formatDateTimeTr(stored.calculated_at, locale) : null;
   const changes = fromStored && stored ? stored.changes : [];
   if (fromStored && stored && stored.is_current === false) {
     return {
       kind: 'saved',
-      label: stored.is_active ? 'Önceki sürüm · misafir ekranında' : 'Önceki sürüm',
+      label: stored.is_active ? (en ? 'Earlier version · on the guest screen' : 'Önceki sürüm · misafir ekranında') : (en ? 'Earlier version' : 'Önceki sürüm'),
       tone: 'neutral',
-      detail: `Bu dönemin önceki kayıtlı sürümü${at ? ` · hesap: ${at}` : ''}. Yalnız inceleme içindir; yeniden hesaplanmadı.`,
+      detail: en
+        ? `An earlier saved version of this period${at ? ` · calculated: ${at}` : ''}. For review only; it was not recalculated.`
+        : `Bu dönemin önceki kayıtlı sürümü${at ? ` · hesap: ${at}` : ''}. Yalnız inceleme içindir; yeniden hesaplanmadı.`,
       staleText: null,
     };
   }
+  const changeText = (en ? CHANGE_TEXT_EN : CHANGE_TEXT);
   return {
     kind: 'saved',
-    label: stored?.is_active && stored.id === shown.measurement_id ? 'Kaydedilmiş ölçüm · misafir ekranında' : 'Kaydedilmiş ölçüm',
+    label: stored?.is_active && stored.id === shown.measurement_id
+      ? (en ? 'Saved measurement · on the guest screen' : 'Kaydedilmiş ölçüm · misafir ekranında')
+      : (en ? 'Saved measurement' : 'Kaydedilmiş ölçüm'),
     tone: 'success',
     detail: fromStored
-      ? `Kayıtlı sonuç gösteriliyor${at ? ` · hesap: ${at}` : ''}. Yeniden hesaplanmadı; ölçüm ortağına istek atılmadı.`
+      ? en
+        ? `Showing the saved result${at ? ` · calculated: ${at}` : ''}. Not recalculated; no request was sent to the measurement partner.`
+        : `Kayıtlı sonuç gösteriliyor${at ? ` · hesap: ${at}` : ''}. Yeniden hesaplanmadı; ölçüm ortağına istek atılmadı.`
       : shown.duplicate
-        ? `Aynı verilerle kaydedilmiş ölçüm${at ? ` (${at})` : ''} kullanıldı; yeni kayıt veya sürüm oluşmadı.`
-        : 'Az önce yeni ölçüm olarak kaydedildi.',
+        ? en
+          ? `The measurement saved with the same data${at ? ` (${at})` : ''} was used; no new record or version was created.`
+          : `Aynı verilerle kaydedilmiş ölçüm${at ? ` (${at})` : ''} kullanıldı; yeni kayıt veya sürüm oluşmadı.`
+        : en ? 'Just saved as a new measurement.' : 'Az önce yeni ölçüm olarak kaydedildi.',
     staleText: changes.length
-      ? `Bu hesaptan sonra ${changes.map((c) => CHANGE_TEXT[c]).join(', ')} değişti. Kayıtlı sonuç değişmez; güncel sonuç için yeniden hesaplayın.`
+      ? en
+        ? `Since this calculation, the ${changes.map((c) => changeText[c]).join(', ')} changed. The saved result does not change; recalculate for an up-to-date result.`
+        : `Bu hesaptan sonra ${changes.map((c) => changeText[c]).join(', ')} değişti. Kayıtlı sonuç değişmez; güncel sonuç için yeniden hesaplayın.`
       : null,
   };
 }
@@ -448,29 +529,31 @@ export function explainStored(
   period: string,
   periodLabel: string,
   occupied: number | null,
+  locale: Locale = 'tr',
 ): ResultModel {
-  const model = explainResult(storedToResult(stored, period), periodLabel, occupied);
+  const t = (tr: string, en: string) => tx(locale, tr, en);
+  const model = explainResult(storedToResult(stored, period), periodLabel, occupied, locale);
   if (stored.is_current === false) {
     return {
       ...model,
-      title: 'Önceki sürüm',
-      message: 'Dönemin daha önce kaydedilmiş bir hesabı. Sonraki bir hesap bu sürümün yerini aldı.',
+      title: t('Önceki sürüm', 'Earlier version'),
+      message: t('Dönemin daha önce kaydedilmiş bir hesabı. Sonraki bir hesap bu sürümün yerini aldı.', 'An earlier saved calculation of this period. A later calculation replaced this version.'),
       tone: 'neutral',
       gate: { allowed: false, reason: 'not_calculated' },
-      gateText: 'Önceki sürümler yayına alınamaz; yalnız dönemin güncel hesabı yayına alınabilir.',
+      gateText: t('Önceki sürümler yayına alınamaz; yalnız dönemin güncel hesabı yayına alınabilir.', 'Earlier versions cannot be published; only the period’s current calculation can be published.'),
     };
   }
   const base: ResultModel = {
     ...model,
-    title: 'Kaydedilmiş hesap',
+    title: t('Kaydedilmiş hesap', 'Saved calculation'),
     message: stored.is_active
-      ? 'Bu dönemin kaydedilmiş ölçümü misafir ekranında kullanılıyor.'
-      : 'Bu dönemin kaydedilmiş ölçümü. Misafir ekranındaki katkı, ancak siz yayına aldığınızda değişir.',
+      ? t('Bu dönemin kaydedilmiş ölçümü misafir ekranında kullanılıyor.', 'This period’s saved measurement is in use on the guest screen.')
+      : t('Bu dönemin kaydedilmiş ölçümü. Misafir ekranındaki katkı, ancak siz yayına aldığınızda değişir.', 'This period’s saved measurement. The contribution on the guest screen changes only when you publish it.'),
   };
   if (!stored.changes.length) return base;
   return {
     ...base,
     gate: { allowed: false, reason: 'not_calculated' },
-    gateText: 'Kayıttan sonra veriler değişti; yayına almadan önce dönemi yeniden hesaplayın.',
+    gateText: t('Kayıttan sonra veriler değişti; yayına almadan önce dönemi yeniden hesaplayın.', 'The data changed after it was saved; recalculate the period before publishing.'),
   };
 }

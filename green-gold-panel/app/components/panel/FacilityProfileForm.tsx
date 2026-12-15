@@ -9,6 +9,8 @@ import {
 import { formatPercent } from '@/lib/carbon-ui/status';
 import { PROFILE_IDLE, type ProfileSaveState } from './profile-state';
 import styles from './panel.module.css';
+import { useLocale } from '@/lib/i18n/client';
+import { tx } from '@/lib/i18n/locale';
 
 type SaveAction = (prev: ProfileSaveState, form: FormData) => Promise<ProfileSaveState>;
 
@@ -30,14 +32,16 @@ export function FacilityProfileForm({
   readOnly?: boolean;
   readOnlyReason?: string;
 }) {
+  const locale = useLocale();
+  const t = (tr: string, en: string) => tx(locale, tr, en);
   const [form, setForm] = useState<ProfileInput>(initial);
   const [submitted, setSubmitted] = useState(false);
   const [state, formAction, pending] = useActionState<ProfileSaveState, FormData>(
-    action ?? (async () => ({ status: 'success', message: 'Önizleme: profil geçerli. Gerçek ekranda bu adımda profil kaydedilir.' })),
+    action ?? (async () => ({ status: 'success', message: t('Önizleme: profil geçerli. Gerçek ekranda bu adımda profil kaydedilir.', 'Preview: the profile is valid. On the live screen, this step saves the profile.') })),
     PROFILE_IDLE,
   );
-  const { errors, roomShare } = useMemo(() => validateProfile(form), [form]);
-  const countries = useMemo(() => countryOptions(initial.countryCode), [initial.countryCode]);
+  const { errors, roomShare } = useMemo(() => validateProfile(form, locale), [form, locale]);
+  const countries = useMemo(() => countryOptions(initial.countryCode, locale), [initial.countryCode, locale]);
   const serverErrors = state.status === 'error' ? state.fieldErrors ?? {} : {};
   const show = (k: keyof ProfileInput) => (submitted ? errors[k] : undefined) ?? serverErrors[k];
   const set = (k: keyof ProfileInput) => (e: { target: { value: string } }) =>
@@ -61,29 +65,29 @@ export function FacilityProfileForm({
       )}
       <fieldset disabled={readOnly} className={styles.fieldset}>
         <div className={styles.formGrid}>
-          <Field id="country" label="Tesisin bulunduğu ülke" hint="Elektrik gibi ülkeye bağlı faktörlerin doğruluğu bununla kontrol edilir." error={show('countryCode')} required>
+          <Field id="country" label={t('Tesisin bulunduğu ülke', 'Country of the property')} hint={t('Elektrik gibi ülkeye bağlı faktörlerin doğruluğu bununla kontrol edilir.', 'Used to check country-dependent factors such as electricity.')} error={show('countryCode')} required>
             {(c) => (
               <Select {...c} name="countryCode" value={form.countryCode} onChange={set('countryCode')}>
-                <option value="">Ülke seçin…</option>
+                <option value="">{t('Ülke seçin…', 'Select a country…')}</option>
                 {countries.map((ct) => <option key={ct.code} value={ct.code}>{ct.name}</option>)}
               </Select>
             )}
           </Field>
-          <Field id="rooms" label="Oda sayısı" hint="Satışa açık oda sayısı." error={show('rooms')} required>
+          <Field id="rooms" label={t('Oda sayısı', 'Number of rooms')} hint={t('Satışa açık oda sayısı.', 'Rooms available for sale.')} error={show('rooms')} required>
             {(c) => <TextInput {...c} name="rooms" numeric inputMode="numeric" value={form.rooms} onChange={set('rooms')} />}
           </Field>
-          <Field id="total" label="Toplam kapalı alan (m²)" error={show('totalArea')} required>
+          <Field id="total" label={t('Toplam kapalı alan (m²)', 'Total indoor area (m²)')} error={show('totalArea')} required>
             {(c) => <TextInput {...c} name="totalArea" numeric inputMode="decimal" value={form.totalArea} onChange={set('totalArea')} />}
           </Field>
-          <Field id="roomsArea" label="Odaların toplam alanı (m²)" hint="Misafir odaları ve banyoları." error={show('roomsArea')} required>
+          <Field id="roomsArea" label={t('Odaların toplam alanı (m²)', 'Total guest room area (m²)')} hint={t('Misafir odaları ve banyoları.', 'Guest rooms and their bathrooms.')} error={show('roomsArea')} required>
             {(c) => <TextInput {...c} name="roomsArea" numeric inputMode="decimal" value={form.roomsArea} onChange={set('roomsArea')} />}
           </Field>
-          <Field id="meeting" label="Toplantı / etkinlik alanı (m²)" hint="Yoksa boş bırakın." error={show('meetingArea')} optionalLabel>
+          <Field id="meeting" label={t('Toplantı / etkinlik alanı (m²)', 'Meeting / event space (m²)')} hint={t('Yoksa boş bırakın.', 'Leave blank if there is none.')} error={show('meetingArea')} optionalLabel>
             {(c) => <TextInput {...c} name="meetingArea" numeric inputMode="decimal" value={form.meetingArea} onChange={set('meetingArea')} />}
           </Field>
           <div className={styles.highlight}>
-            <Meter label="Konaklamaya düşen pay" value={roomShare ?? 0} valueText={formatPercent(roomShare) ?? '—'} />
-            <p className={styles.small}>Tesis emisyonunun bu oranı konaklamaya, kalanı toplantı alanlarına ayrılır.</p>
+            <Meter label={t('Konaklamaya düşen pay', 'Share allocated to stays')} value={roomShare ?? 0} valueText={formatPercent(roomShare, 0, locale) ?? '—'} />
+            <p className={styles.small}>{t('Tesis emisyonunun bu oranı konaklamaya, kalanı toplantı alanlarına ayrılır.', 'This share of the property’s emissions is allocated to stays, and the rest to meeting spaces.')}</p>
           </div>
         </div>
       </fieldset>
@@ -93,8 +97,8 @@ export function FacilityProfileForm({
         </div>
       )}
       <div className={styles.actionsRow}>
-        <Button type="submit" disabled={disabled} loading={pending} loadingLabel="Kaydediliyor…">
-          Profili kaydet
+        <Button type="submit" disabled={disabled} loading={pending} loadingLabel={t('Kaydediliyor…', 'Saving…')}>
+          {t('Profili kaydet', 'Save profile')}
         </Button>
       </div>
     </form>

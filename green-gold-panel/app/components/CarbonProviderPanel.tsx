@@ -13,6 +13,9 @@ import {
 } from '../ayarlar/actions';
 import { CarbonDataEntry } from './CarbonDataEntry';
 import { createSampleSource } from './carbon-entry-source';
+import { useLocale } from '@/lib/i18n/client';
+import { intlLocale, tx } from '@/lib/i18n/locale';
+import { serverText } from '@/lib/connecthub/server-text';
 
 /**
  * 3pmetrics ölçümü — OTEL YÖNETİCİSİNE görünen ekran.
@@ -42,12 +45,12 @@ type NumericField =
   | 'guestrooms_area_m2'
   | 'meeting_area_m2';
 
-const NUMERIC_FIELDS: [NumericField, string][] = [
-  ['rooms', 'Oda sayısı'],
-  ['occupied_room_nights', 'Dolu oda-gece (dönem toplamı)'],
-  ['total_area_m2', 'Toplam kapalı alan (m²)'],
-  ['guestrooms_area_m2', 'Oda alanı (m²)'],
-  ['meeting_area_m2', 'Toplantı alanı (m²)'],
+const NUMERIC_FIELDS: [NumericField, string, string][] = [
+  ['rooms', 'Oda sayısı', 'Number of rooms'],
+  ['occupied_room_nights', 'Dolu oda-gece (dönem toplamı)', 'Occupied room-nights (period total)'],
+  ['total_area_m2', 'Toplam kapalı alan (m²)', 'Total indoor area (m²)'],
+  ['guestrooms_area_m2', 'Oda alanı (m²)', 'Guest room area (m²)'],
+  ['meeting_area_m2', 'Toplantı alanı (m²)', 'Meeting space (m²)'],
 ];
 
 function initialForm(hotel: HotelInfo): Record<keyof ProviderImportInput, string> {
@@ -76,10 +79,12 @@ export function CarbonProviderPanel({
   status: CarbonProviderStatus | null;
   disabled: boolean;
 }) {
+  const locale = useLocale();
+  const t = (tr: string, en: string) => tx(locale, tr, en);
   const [form, setForm] = useState(() => initialForm(hotel));
   // Tesis/bağlantı hazır olmadan akışı göstermek için: hiçbir şey gönderilmez.
   const [showSample, setShowSample] = useState(false);
-  const [sampleSource] = useState(createSampleSource);
+  const [sampleSource] = useState(() => createSampleSource(locale));
   const [result, setResult] = useState<ImportMeasurementResult | null>(null);
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
@@ -93,7 +98,7 @@ export function CarbonProviderPanel({
   const isDemo = hotel.role === 'demo_viewer';
   const locked = disabled || pending || !ready || isDemo;
   const fmt = (n: number, digits = 2) =>
-    n.toLocaleString('tr-TR', { maximumFractionDigits: digits });
+    n.toLocaleString(intlLocale(locale), { maximumFractionDigits: digits });
 
   const fetchSummary = () =>
     startTransition(async () => {
@@ -104,7 +109,7 @@ export function CarbonProviderPanel({
         NUMERIC_FIELDS.map(([key]) => [key, Number(form[key])]),
       ) as Record<NumericField, number>;
       if (Object.values(numbers).some((n) => !Number.isFinite(n) || form.rooms === '')) {
-        setError('Oda, dolu oda-gece ve alan bilgilerini eksiksiz girin.');
+        setError(t('Oda, dolu oda-gece ve alan bilgilerini eksiksiz girin.', 'Enter all room, occupied room-night and area details.'));
         return;
       }
       const response = await importProviderMeasurement({
@@ -114,12 +119,12 @@ export function CarbonProviderPanel({
         ...numbers,
       });
       if (response.error || !response.data) {
-        setError(response.error ?? '3pmetrics verisi alınamadı.');
+        setError(response.error ?? t('3pmetrics verisi alınamadı.', '3pmetrics data could not be retrieved.'));
         return;
       }
       setResult(response.data);
       if (response.data.duplicate) {
-        setMessage('Bu dönem ve bilgilerle aynı sonuç daha önce alınmıştı.');
+        setMessage(t('Bu dönem ve bilgilerle aynı sonuç daha önce alınmıştı.', 'The same result was already retrieved for this period and these details.'));
       }
     });
 
@@ -130,12 +135,14 @@ export function CarbonProviderPanel({
       setError('');
       const response = await activateProviderMeasurement(result.measurement.id);
       if (response.error || !response.data) {
-        setError(response.error ?? 'Widget fiyatı güncellenemedi.');
+        setError(response.error ?? t('Widget fiyatı güncellenemedi.', 'The widget price could not be updated.'));
         return;
       }
       const price = `${fmt(response.data.pricing.amount_per_night)} ${response.data.pricing.currency}`;
       setMessage(
-        `Widget fiyatı güncellendi: gecelik ${price}. Katkıyı HotelRunner gibi bir rezervasyon motorunda ekstra olarak satıyorsanız, oradaki Green Gold ekstrasının fiyatını da ${price} yapın; o fiyat otomatik değişmez.`,
+        locale === 'en'
+          ? `Widget price updated: ${price} per night. If you sell the contribution as an extra in a booking engine such as HotelRunner, set the Green Gold extra’s price there to ${price} as well; that price does not change automatically.`
+          : `Widget fiyatı güncellendi: gecelik ${price}. Katkıyı HotelRunner gibi bir rezervasyon motorunda ekstra olarak satıyorsanız, oradaki Green Gold ekstrasının fiyatını da ${price} yapın; o fiyat otomatik değişmez.`,
       );
     });
 
@@ -143,15 +150,13 @@ export function CarbonProviderPanel({
     <section className="gg-card overflow-hidden">
       <header className="border-b border-emerald-100 bg-emerald-50/60 p-6">
         <span className="text-xs font-semibold uppercase tracking-wider text-emerald-700">
-          Karbon ölçümü
+          {t('Karbon ölçümü', 'Carbon measurement')}
         </span>
         <h2 className="mt-2 text-xl font-semibold text-[var(--ds-color-heading)]">
-          3pmetrics ölçümü
+          {t('3pmetrics ölçümü', '3pmetrics measurement')}
         </h2>
         <p className="mt-2 text-sm text-neutral-600">
-          Tüketim verilerinizi buradan girersiniz; 3pmetrics emisyonu
-          hesaplar. GreenGold Stay seçtiğiniz dönemin sonucunu alır, oda-gece
-          katsayısına ve gecelik katkıya çevirir.
+          {t('Tüketim verilerinizi buradan girersiniz; 3pmetrics emisyonu hesaplar. GreenGold Stay seçtiğiniz dönemin sonucunu alır, oda-gece katsayısına ve gecelik katkıya çevirir.', 'You enter your consumption data here; 3pmetrics calculates the emissions. GreenGold Stay takes the result for the period you choose and converts it into a room-night coefficient and a nightly contribution.')}
         </p>
       </header>
 
@@ -159,50 +164,47 @@ export function CarbonProviderPanel({
         {!ready && (
           <div className="rounded-xl border border-[var(--ds-color-border)] bg-[var(--ds-color-bg-soft)] p-4">
             <p className="text-sm font-semibold text-[var(--ds-color-heading)]">
-              3pmetrics bağlantısı hazırlanıyor
+              {t('3pmetrics bağlantısı hazırlanıyor', 'The 3pmetrics connection is being set up')}
             </p>
             <p className="mt-2 text-sm text-neutral-600">
               {status?.link
-                ? 'Hesabınız bulundu; erişim anahtarı tanımlandığında bu ekrandan ölçüm sonucunuzu alabilirsiniz.'
-                : '3pmetrics müşterisiyseniz hesabınızın bağlanması için destek ekibimizle iletişime geçin. Bağlantı yapıldığında bu ekrandan ölçüm sonucunuzu alabilirsiniz.'}
+                ? t('Hesabınız bulundu; erişim anahtarı tanımlandığında bu ekrandan ölçüm sonucunuzu alabilirsiniz.', 'Your account was found; once the access key is set up you can retrieve your measurement result here.')
+                : t('3pmetrics müşterisiyseniz hesabınızın bağlanması için destek ekibimizle iletişime geçin. Bağlantı yapıldığında bu ekrandan ölçüm sonucunuzu alabilirsiniz.', 'If you are a 3pmetrics customer, contact our support team to connect your account. Once connected, you can retrieve your measurement result here.')}
             </p>
             <p className="mt-2 text-sm text-neutral-600">
-              O zamana kadar karbon hesabınızı{' '}
+              {t('O zamana kadar karbon hesabınızı', 'Until then, you can create your carbon calculation in the')}{' '}
               <strong className="font-medium text-[var(--ds-color-heading)]">
-                Otele özgü hesap
+                {t('Otele özgü hesap', 'Hotel-specific calculation')}
               </strong>{' '}
-              veya{' '}
+              {t('veya', 'or')}{' '}
               <strong className="font-medium text-[var(--ds-color-heading)]">
-                Bölgesel ortalama
+                {t('Bölgesel ortalama', 'Regional average')}
               </strong>{' '}
-              sekmesinden oluşturabilirsiniz; widget fiyatınız oradan güncellenir.
+              {t('sekmesinden oluşturabilirsiniz; widget fiyatınız oradan güncellenir.', 'tab; your widget price is updated from there.')}
             </p>
           </div>
         )}
 
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-sky-100 bg-sky-50/50 p-4">
           <p className="text-sm text-neutral-700">
-            Veri girişinin nasıl işlediğini örnek verilerle görün. Örnek akışta
-            hiçbir kayıt 3pmetrics&apos;e gönderilmez.
+            {t('Veri girişinin nasıl işlediğini örnek verilerle görün. Örnek akışta hiçbir kayıt 3pmetrics’e gönderilmez.', 'See how data entry works with sample data. No records are sent to 3pmetrics in the sample flow.')}
           </p>
           <button
             type="button"
             onClick={() => setShowSample((v) => !v)}
             className="rounded-lg border border-sky-200 bg-white px-4 py-2 text-sm font-medium text-sky-900"
           >
-            {showSample ? 'Örnek akışı kapat' : 'Örnek akışı göster'}
+            {showSample ? t('Örnek akışı kapat', 'Close sample flow') : t('Örnek akışı göster', 'Show sample flow')}
           </button>
         </div>
 
         {showSample && (
           <div>
             <h3 className="text-sm font-semibold text-[var(--ds-color-heading)]">
-              Örnek: tüketim verisi girişi
+              {t('Örnek: tüketim verisi girişi', 'Sample: consumption data entry')}
             </h3>
             <p className="mt-1 mb-4 text-xs text-neutral-500">
-              Gerçek kullanımda kaynak listesi otelinizin 3pmetrics tesis
-              tanımından gelir; kayıtlar 3pmetrics&apos;e gönderilir ve emisyon
-              orada hesaplanır.
+              {t('Gerçek kullanımda kaynak listesi otelinizin 3pmetrics tesis tanımından gelir; kayıtlar 3pmetrics’e gönderilir ve emisyon orada hesaplanır.', 'In real use, the source list comes from your hotel’s 3pmetrics property setup; records are sent to 3pmetrics and emissions are calculated there.')}
             </p>
             <CarbonDataEntry
               locked={disabled}
@@ -214,14 +216,14 @@ export function CarbonProviderPanel({
 
         {status?.link && (
           <div className="rounded-xl border border-emerald-100 p-4 text-sm">
-            <p className="text-xs text-neutral-500">Bağlı 3pmetrics hesabı</p>
+            <p className="text-xs text-neutral-500">{t('Bağlı 3pmetrics hesabı', 'Connected 3pmetrics account')}</p>
             <p className="mt-1 font-medium text-[var(--ds-color-heading)]">
               {status.link.external_property_name ??
                 status.link.external_property_id}
             </p>
             {status.environment === 'sandbox' && (
               <p className="mt-1 text-xs text-amber-700">
-                Test ortamı — sonuçlar örnek veridir.
+                {t('Test ortamı — sonuçlar örnek veridir.', 'Test environment — results are sample data.')}
               </p>
             )}
           </div>
@@ -230,12 +232,10 @@ export function CarbonProviderPanel({
         {ready && !showSample && (
           <div>
             <h3 className="text-sm font-semibold text-[var(--ds-color-heading)]">
-              1. Tüketim verilerinizi girin
+              {t('1. Tüketim verilerinizi girin', '1. Enter your consumption data')}
             </h3>
             <p className="mt-1 mb-4 text-xs text-neutral-500">
-              Elektrik, doğalgaz, yakıt gibi kaynaklar 3pmetrics hesabınızdaki
-              tanımlara göre listelenir. Her kayıt 3pmetrics&apos;e gönderilir
-              ve emisyon orada hesaplanır.
+              {t('Elektrik, doğalgaz, yakıt gibi kaynaklar 3pmetrics hesabınızdaki tanımlara göre listelenir. Her kayıt 3pmetrics’e gönderilir ve emisyon orada hesaplanır.', 'Sources such as electricity, natural gas and fuel are listed according to the setup in your 3pmetrics account. Each record is sent to 3pmetrics and emissions are calculated there.')}
             </p>
             <CarbonDataEntry
               locked={disabled || isDemo}
@@ -243,7 +243,7 @@ export function CarbonProviderPanel({
             />
             {isDemo && (
               <p className="mt-2 text-xs text-neutral-500">
-                Demo hesabı veri gönderemez.
+                {t('Demo hesabı veri gönderemez.', 'The demo account cannot send data.')}
               </p>
             )}
           </div>
@@ -251,17 +251,14 @@ export function CarbonProviderPanel({
 
         <div className={ready ? 'border-t border-neutral-100 pt-6' : ''}>
           <h3 className="text-sm font-semibold text-[var(--ds-color-heading)]">
-            {ready ? '2. ' : ''}Ölçüm sonucunu al
+            {ready ? '2. ' : ''}{t('Ölçüm sonucunu al', 'Get the measurement result')}
           </h3>
           <p className="mt-1 text-xs text-neutral-500">
-            Dönem, verilerini girdiğiniz tarihleri kapsamalı. Sonuç, 3pmetrics
-            hesabınızdaki tüm tesislerin bu dönemdeki toplam emisyonudur. Oda ve
-            alan bilgileri bu sonucu konaklamaya ayırmak ve dolu oda-geceye
-            bölmek için kullanılır.
+            {t('Dönem, verilerini girdiğiniz tarihleri kapsamalı. Sonuç, 3pmetrics hesabınızdaki tüm tesislerin bu dönemdeki toplam emisyonudur. Oda ve alan bilgileri bu sonucu konaklamaya ayırmak ve dolu oda-geceye bölmek için kullanılır.', 'The period must cover the dates you entered data for. The result is the total emissions of all properties in your 3pmetrics account for this period. Room and area details are used to allocate this result to stays and divide it by occupied room-nights.')}
           </p>
           <fieldset disabled={locked} className="mt-4 grid gap-4 sm:grid-cols-2">
             <label className="block text-sm font-medium text-neutral-700">
-              Dönem başlangıcı
+              {t('Dönem başlangıcı', 'Period start')}
               <input
                 className={inputClass}
                 type="date"
@@ -272,7 +269,7 @@ export function CarbonProviderPanel({
               />
             </label>
             <label className="block text-sm font-medium text-neutral-700">
-              Dönem bitişi
+              {t('Dönem bitişi', 'Period end')}
               <input
                 className={inputClass}
                 type="date"
@@ -282,9 +279,9 @@ export function CarbonProviderPanel({
                 }
               />
             </label>
-            {NUMERIC_FIELDS.map(([key, label]) => (
+            {NUMERIC_FIELDS.map(([key, trLabel, enLabel]) => (
               <label key={key} className="block text-sm font-medium text-neutral-700">
-                {label}
+                {t(trLabel, enLabel)}
                 <input
                   className={inputClass}
                   type="number"
@@ -303,11 +300,11 @@ export function CarbonProviderPanel({
             disabled={locked}
             className="mt-4 rounded-lg bg-[var(--ds-palette-pine-700)] px-5 py-2.5 text-sm font-semibold text-white disabled:opacity-50"
           >
-            {pending && !result ? 'Alınıyor…' : '3pmetrics sonucunu getir'}
+            {pending && !result ? t('Alınıyor…', 'Retrieving…') : t('3pmetrics sonucunu getir', 'Get 3pmetrics result')}
           </button>
           {isDemo && ready && (
             <p className="mt-2 text-xs text-neutral-500">
-              Demo hesabı ölçüm alamaz.
+              {t('Demo hesabı ölçüm alamaz.', 'The demo account cannot retrieve measurements.')}
             </p>
           )}
         </div>
@@ -325,27 +322,26 @@ export function CarbonProviderPanel({
                 </li>
               ))}
               <li className="flex justify-between border-t border-neutral-100 pt-1 font-medium text-[var(--ds-color-heading)]">
-                <span>Toplam</span>
+                <span>{t('Toplam', 'Total')}</span>
                 <span>{fmt(result.summary.totalEmissions, 3)} tCO₂e</span>
               </li>
             </ul>
             <p className="mt-3 text-sm text-neutral-600">
-              Konaklama payı %{fmt(result.pricing.room_share * 100, 1)} · Doluluk %
-              {fmt(result.pricing.occupancy_percent, 1)}
+              {locale === 'en'
+                ? `Share allocated to stays ${fmt(result.pricing.room_share * 100, 1)}% · Occupancy ${fmt(result.pricing.occupancy_percent, 1)}%`
+                : `Konaklama payı %${fmt(result.pricing.room_share * 100, 1)} · Doluluk %${fmt(result.pricing.occupancy_percent, 1)}`}
             </p>
             <p className="mt-1 text-sm font-medium text-[var(--ds-color-heading)]">
-              {fmt(result.pricing.coefficient_kg)} kgCO₂e / oda-gece · gecelik{' '}
+              {fmt(result.pricing.coefficient_kg)} kgCO₂e / {t('oda-gece', 'room-night')} · {t('gecelik', 'per night')}{' '}
               {fmt(result.pricing.amount_per_night)} {result.pricing.currency}
             </p>
             {result.pricing.warnings.map((warning) => (
               <p key={warning} className="mt-1 text-xs text-amber-700">
-                {warning}
+                {serverText(warning, locale)}
               </p>
             ))}
             <p className="mt-3 text-xs text-neutral-500">
-              Bu sonuç henüz uygulanmadı. &quot;Widget fiyatına uygula&quot;
-              dediğinizde oda-gece katsayısı ve gecelik katkı tutarı otelinize
-              kaydedilir; widget yeni fiyatı hemen kullanır.
+              {t('Bu sonuç henüz uygulanmadı. “Widget fiyatına uygula” dediğinizde oda-gece katsayısı ve gecelik katkı tutarı otelinize kaydedilir; widget yeni fiyatı hemen kullanır.', 'This result has not been applied yet. When you choose “Apply to widget price”, the room-night coefficient and nightly contribution are saved to your hotel and the widget uses the new price immediately.')}
             </p>
             <button
               type="button"
@@ -353,7 +349,7 @@ export function CarbonProviderPanel({
               disabled={disabled || pending || isDemo}
               className="mt-4 rounded-lg bg-[var(--ds-palette-pine-700)] px-5 py-2.5 text-sm font-semibold text-white disabled:opacity-50"
             >
-              {pending ? 'Uygulanıyor…' : 'Widget fiyatına uygula'}
+              {pending ? t('Uygulanıyor…', 'Applying…') : t('Widget fiyatına uygula', 'Apply to widget price')}
             </button>
           </div>
         )}
@@ -361,7 +357,7 @@ export function CarbonProviderPanel({
         {status?.active_measurement && (
           <div className="border-t border-neutral-100 pt-6">
             <p className="text-xs text-neutral-500">
-              Widget fiyatını belirleyen ölçüm
+              {t('Widget fiyatını belirleyen ölçüm', 'Measurement setting the widget price')}
             </p>
             <p className="mt-1 text-sm font-medium text-[var(--ds-color-heading)]">
               {status.active_measurement.period_start} —{' '}
@@ -369,8 +365,8 @@ export function CarbonProviderPanel({
             </p>
             <p className="mt-1 text-sm text-neutral-600">
               {status.active_measurement.room_night_kg === null
-                ? 'Oda-gece katsayısı türetilmedi.'
-                : `${fmt(status.active_measurement.room_night_kg)} kgCO₂e / oda-gece`}
+                ? t('Oda-gece katsayısı türetilmedi.', 'No room-night coefficient was derived.')
+                : `${fmt(status.active_measurement.room_night_kg)} kgCO₂e / ${t('oda-gece', 'room-night')}`}
             </p>
           </div>
         )}
@@ -389,8 +385,7 @@ export function CarbonProviderPanel({
         {/* Doğruluk ibaresi KORUNUR: ölçüm ile kredi itfası ayrı süreçlerdir,
             ölçüm kaydı dengeleme sertifikası yerine geçmez. */}
         <p className="text-xs text-neutral-500">
-          Ölçüm sonucu, tesisinizin dönemsel emisyon hesabını belgeler. Karbon kredisi itfası ve dengeleme
-          sertifikası ayrı süreçlerdir.
+          {t('Ölçüm sonucu, tesisinizin dönemsel emisyon hesabını belgeler. Karbon kredisi itfası ve dengeleme sertifikası ayrı süreçlerdir.', 'The measurement result documents your property’s emissions for the period. Carbon credit retirement and offset certificates are separate processes.')}
         </p>
       </div>
     </section>

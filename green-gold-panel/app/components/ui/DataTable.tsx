@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { cx } from './cx';
 import styles from './DataTable.module.css';
+import { Tx } from '@/lib/i18n/Tx';
 
 export interface Column<T> {
   key: string;
@@ -22,7 +23,7 @@ export function DataTable<T>({
   rowKey,
   caption,
   captionHidden = false,
-  emptyText = 'Gösterilecek kayıt yok.',
+  emptyText = <Tx tr="Gösterilecek kayıt yok." en="No records to show." />,
 }: {
   columns: Column<T>[];
   rows: T[];

@@ -1,6 +1,7 @@
 'use server';
 
-import { redirect } from 'next/navigation';
+import { getLocale, localizedRedirect } from '@/lib/i18n/server';
+import { tx } from '@/lib/i18n/locale';
 import { headers } from 'next/headers';
 import { createClient } from '@/lib/supabase/server';
 
@@ -38,7 +39,7 @@ export async function demoLogin(
 ): Promise<DemoLoginState> {
   // Katman 2 — yürütme reddi: açıkça etkin değilse giriş deneme.
   if (process.env.DEMO_LOGIN_ENABLED !== 'true') {
-    return { error: 'Bu özellik devre dışı.' };
+    return { error: tx(await getLocale(), 'Bu özellik devre dışı.', 'This feature is disabled.') };
   }
 
   // Hız sınırı (IP başına).
@@ -48,7 +49,7 @@ export async function demoLogin(
     hdrs.get('x-real-ip') ||
     'unknown';
   if (isRateLimited(ip)) {
-    return { error: 'Çok fazla deneme. Lütfen biraz sonra tekrar deneyin.' };
+    return { error: tx(await getLocale(), 'Çok fazla deneme. Lütfen biraz sonra tekrar deneyin.', 'Too many attempts. Please try again shortly.') };
   }
 
   const email = process.env.DEMO_LOGIN_EMAIL;
@@ -56,7 +57,7 @@ export async function demoLogin(
 
   // Env yoksa özellik yok — hardcoded fallback yok.
   if (!email || !password) {
-    return { error: 'Demo girişi yapılandırılmamış.' };
+    return { error: tx(await getLocale(), 'Demo girişi yapılandırılmamış.', 'Demo sign-in is not configured.') };
   }
 
   const supabase = await createClient();
@@ -64,8 +65,8 @@ export async function demoLogin(
 
   if (error) {
     // Şifreyi/ham hatayı asla mesaja koyma.
-    return { error: 'Demo girişi başarısız oldu.' };
+    return { error: tx(await getLocale(), 'Demo girişi başarısız oldu.', 'Demo sign-in failed.') };
   }
 
-  redirect('/');
+  return localizedRedirect('/');
 }

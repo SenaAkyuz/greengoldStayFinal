@@ -1,12 +1,15 @@
 'use client';
 
 import { useState } from 'react';
-import Link from 'next/link';
+import Link from '@/lib/i18n/link';
 import { createClient } from '@/lib/supabase/client';
 import { normalizeEmailInput } from '@/lib/email';
 import { LeafIcon } from '../components/LeafIcon';
+import { useLocale } from '@/lib/i18n/client';
+import { localizePath, tx } from '@/lib/i18n/locale';
 
 export default function ForgotPasswordPage() {
+  const locale = useLocale();
   const [email, setEmail] = useState('');
   const [sent, setSent] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -24,7 +27,7 @@ export default function ForgotPasswordPage() {
 
     // Hatayı yut: kayıtlı/kayıtsız ayrımını sızdırmamak için (enumeration önleme).
     await supabase.auth.resetPasswordForEmail(normalizedEmail, {
-      redirectTo: `${origin}/auth/callback?next=/reset-password`,
+      redirectTo: `${origin}/auth/callback?next=${localizePath('/reset-password', locale)}`,
     });
 
     setSent(true);
@@ -42,19 +45,19 @@ export default function ForgotPasswordPage() {
             <div className="text-[15px] font-bold tracking-[0.14em] text-[var(--ds-color-heading)]">
               GREEN GOLD
             </div>
-            <div className="text-xs text-neutral-500">Otel Paneli</div>
+            <div className="text-xs text-neutral-500">{tx(locale, 'Otel Paneli', 'Hotel dashboard')}</div>
           </div>
         </div>
 
         <div className="gg-card p-7">
           <div className="text-[10px] font-bold uppercase tracking-[0.18em] text-[var(--ds-palette-pine-600)]">
-            Şifre kurtarma
+            {tx(locale, 'Şifre kurtarma', 'Password recovery')}
           </div>
           <h1 className="mt-3 font-sans tracking-tight text-3xl font-medium text-[var(--ds-color-heading)]">
-            Şifreni sıfırla
+            {tx(locale, 'Şifreni sıfırla', 'Reset your password')}
           </h1>
           <p className="mt-2 mb-6 text-sm text-[var(--ds-color-text-muted)]">
-            E-posta adresini gir, sana bir sıfırlama bağlantısı gönderelim.
+            {tx(locale, 'E-posta adresini gir, sana bir sıfırlama bağlantısı gönderelim.', 'Enter your email address and we’ll send you a reset link.')}
           </p>
 
           {sent ? (
@@ -63,14 +66,13 @@ export default function ForgotPasswordPage() {
                 role="status"
                 className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-800"
               >
-                Eğer bu e-posta kayıtlıysa, şifre sıfırlama bağlantısı
-                gönderildi. Gelen kutunu kontrol et.
+                {tx(locale, 'Eğer bu e-posta kayıtlıysa, şifre sıfırlama bağlantısı gönderildi. Gelen kutunu kontrol et.', 'If this email is registered, a password reset link has been sent. Check your inbox.')}
               </div>
               <Link
                 href="/login"
                 className="block rounded text-center text-sm font-medium text-emerald-700 hover:text-emerald-800 focus:outline-none focus:ring-2 focus:ring-[var(--ds-color-data-1)]/40"
               >
-                Girişe dön
+                {tx(locale, 'Girişe dön', 'Back to sign-in')}
               </Link>
             </div>
           ) : (
@@ -80,7 +82,7 @@ export default function ForgotPasswordPage() {
                   htmlFor="email"
                   className="mb-1.5 block text-sm font-medium text-neutral-700"
                 >
-                  E-posta
+                  {tx(locale, 'E-posta', 'Email')}
                 </label>
                 <input
                   id="email"
@@ -100,14 +102,14 @@ export default function ForgotPasswordPage() {
                 disabled={loading}
                 className="min-h-[44px] w-full rounded-lg bg-[var(--ds-palette-pine-700)] px-4 text-sm font-semibold text-white transition hover:bg-[var(--ds-color-heading)] focus:outline-none focus:ring-2 focus:ring-[var(--ds-color-data-1)]/40 disabled:opacity-60"
               >
-                {loading ? 'Gönderiliyor…' : 'Sıfırlama bağlantısı gönder'}
+                {loading ? tx(locale, 'Gönderiliyor…', 'Sending…') : tx(locale, 'Sıfırlama bağlantısı gönder', 'Send reset link')}
               </button>
 
               <Link
                 href="/login"
                 className="block rounded text-center text-sm font-medium text-neutral-600 hover:text-neutral-900 focus:outline-none focus:ring-2 focus:ring-[var(--ds-color-data-1)]/40"
               >
-                Girişe dön
+                {tx(locale, 'Girişe dön', 'Back to sign-in')}
               </Link>
             </form>
           )}

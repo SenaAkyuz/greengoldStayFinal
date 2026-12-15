@@ -1,7 +1,8 @@
 'use client';
 import Image from 'next/image';
-import Link from 'next/link';
-import { usePathname } from 'next/navigation';
+import Link from '@/lib/i18n/link';
+import { useLocale, useRoutePathname } from '@/lib/i18n/client';
+import { tx } from '@/lib/i18n/locale';
 import { useEffect, useState, type ReactNode } from 'react';
 import { cx } from './cx';
 import { resolveActiveKey } from './nav';
@@ -61,7 +62,8 @@ export function AppFrame({
   footer?: ReactNode;
   children: ReactNode;
 }) {
-  const pathname = usePathname() ?? '/';
+  const locale = useLocale();
+  const pathname = useRoutePathname();
   // Çekmece açıldığı adreste açık sayılır: sayfa değişince kendiliğinden
   // kapanır (effect içinde state güncellemeden).
   const [openOn, setOpenOn] = useState<string | null>(null);
@@ -107,7 +109,7 @@ export function AppFrame({
       <aside
         id="ds-side"
         className={cx(styles.side, open && styles.open)}
-        aria-label="Yan menü"
+        aria-label={tx(locale, 'Yan menü', 'Side menu')}
       >
         {brand('side')}
         {hotelName && (
@@ -122,7 +124,7 @@ export function AppFrame({
           </div>
         )}
         {groups.map((group, gi) => (
-          <nav key={gi} aria-label={group.title ?? 'Ana menü'}>
+          <nav key={gi} aria-label={group.title ?? tx(locale, 'Ana menü', 'Main menu')}>
             {group.title && <p className={styles.navTitle}>{group.title}</p>}
             <ul className={styles.nav}>
               {group.items.map((item) => (
@@ -139,7 +141,7 @@ export function AppFrame({
                     )}
                     <span>{item.label}</span>
                     {item.badge && <span className={styles.badge}>{item.badge}</span>}
-                    {item.soon && <span className={styles.soon}>Yakında</span>}
+                    {item.soon && <span className={styles.soon}>{tx(locale, 'Yakında', 'Soon')}</span>}
                   </Link>
                 </li>
               ))}
@@ -151,7 +153,7 @@ export function AppFrame({
       <button
         type="button"
         className={cx(styles.scrim, open && styles.open)}
-        aria-label="Menüyü kapat"
+        aria-label={tx(locale, 'Menüyü kapat', 'Close menu')}
         tabIndex={open ? 0 : -1}
         onClick={() => setOpen(false)}
       />
@@ -163,7 +165,7 @@ export function AppFrame({
               className={styles.menuButton}
               aria-expanded={open}
               aria-controls="ds-side"
-              aria-label={open ? 'Menüyü kapat' : 'Menüyü aç'}
+              aria-label={open ? tx(locale, 'Menüyü kapat', 'Close menu') : tx(locale, 'Menüyü aç', 'Open menu')}
               onClick={() => setOpen((v) => !v)}
             >
               <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" aria-hidden="true">

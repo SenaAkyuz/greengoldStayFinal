@@ -13,10 +13,14 @@ import {
   saveOccupancyAction,
   submitPeriodEntries,
 } from '../actions';
+import { getLocale } from '@/lib/i18n/server';
+import { tx } from '@/lib/i18n/locale';
 
 export async function generateMetadata({ params }: { params: Promise<{ donem: string }> }): Promise<Metadata> {
   const { donem } = await params;
-  return { title: isValidPeriod(donem) ? `${formatPeriod(donem)} · Karbon ölçümü` : 'Karbon ölçümü' };
+  const locale = await getLocale();
+  const label = tx(locale, 'Karbon ölçümü', 'Carbon measurement');
+  return { title: isValidPeriod(donem) ? `${formatPeriod(donem, locale)} · ${label}` : label };
 }
 
 /** Dönem sayfası: doluluk, dinamik kalemler, gönderim, kayıt durumları, kaydedilmiş hesap + yeni hesap/yayın. */
@@ -33,6 +37,8 @@ export default async function PeriodPage({
   const versionId = surum && isMeasurementId(surum) ? surum : null;
   if (!isValidPeriod(donem)) notFound();
   const token = await requireAccessToken();
+  const locale = await getLocale();
+  const t = (tr: string, en: string) => tx(locale, tr, en);
   const now = new Date();
   const editability = periodEditability(donem, now);
   const year = Number(donem.slice(0, 4));
@@ -60,27 +66,28 @@ export default async function PeriodPage({
   const isDemo = hotel?.role === 'demo_viewer';
 
   return (
-    <HotelPanelFrame hotelName={hotel?.hotel_name} city={hotel?.city} isDemo={isDemo} title="Karbon ölçümü">
+    <HotelPanelFrame hotelName={hotel?.hotel_name} city={hotel?.city} isDemo={isDemo} title={t('Karbon ölçümü', 'Carbon measurement')}>
       <PeriodView
         period={donem}
         editability={editability}
         now={now}
         isDemo={isDemo}
         status={statusRes.data}
-        statusError={statusRes.error ? userMessage(statusRes) : null}
+        statusError={statusRes.error ? userMessage(statusRes, locale) : null}
         detail={detailRes?.data ?? null}
-        detailError={detailRes?.error ? userMessage(detailRes) : null}
+        detailError={detailRes?.error ? userMessage(detailRes, locale) : null}
         items={itemsRes?.data ?? null}
-        itemsError={itemsRes?.error ? userMessage(itemsRes) : null}
+        itemsError={itemsRes?.error ? userMessage(itemsRes, locale) : null}
         stored={storedRes?.data?.measurement ?? null}
-        storedError={storedRes?.error ? userMessage(storedRes) : null}
+        storedError={storedRes?.error ? userMessage(storedRes, locale) : null}
         versions={versionsRes?.data?.versions ?? null}
         providerRecords={providerRes?.data?.records ?? null}
-        providerRecordsError={providerRes?.error && !providerHidden ? userMessage(providerRes) : null}
-        versionsError={versionsRes?.error ? userMessage(versionsRes) : null}
+        providerRecordsError={providerRes?.error && !providerHidden ? userMessage(providerRes, locale) : null}
+        versionsError={versionsRes?.error ? userMessage(versionsRes, locale) : null}
         viewingVersionId={versionId}
         versionHref={(id) => (id ? `/karbon-olcumu/${donem}?surum=${id}` : `/karbon-olcumu/${donem}`)}
         links={{ list: '/karbon-olcumu', profile: '/tesis-profili' }}
+        locale={locale}
         current={
           hotel
             ? {

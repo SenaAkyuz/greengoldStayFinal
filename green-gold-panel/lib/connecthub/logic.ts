@@ -32,6 +32,7 @@ import type {
   ProviderRecord,
 } from './types';
 import type { PeriodStatus, RecordStatus } from '../carbon-ui/status';
+import { intlLocale, tx, type Locale } from '../i18n/locale';
 
 /**
  * "Gönderiliyor" durumunda kalan kaydın takılmış sayılacağı süre. Bu süre
@@ -58,6 +59,13 @@ export const INTERNAL_USE_PUBLISH_ALLOWED = true;
  */
 export const GUEST_DISCLOSURE =
   'Misafir yalnız karbon etkisini (kg CO₂e) ve gönüllü katkı tutarını görür; emisyon faktörleri gösterilmez. Widget notu: "Ölçülen enerji tüketimine dayalı (Kapsam 1 ve 2)". Widget ayrıca karbon nötrlüğü garanti etmediğini söyler.';
+
+export const GUEST_DISCLOSURE_EN =
+  'Guests see only the carbon impact (kg CO₂e) and the voluntary contribution amount; emission factors are not shown. Widget note: "Based on measured energy use (Scope 1 and 2)". The widget also states that it does not guarantee carbon neutrality.';
+
+export function guestDisclosure(locale: Locale = 'tr'): string {
+  return locale === 'en' ? GUEST_DISCLOSURE_EN : GUEST_DISCLOSURE;
+}
 
 /** Yazılı izinle misafire gösterilebilecek kapsamlar. */
 export const PERMITTED_SCOPES: readonly number[] = [1, 2];
@@ -114,6 +122,15 @@ const BLOCKED_TEXT: Record<ItemBlockedReason, string> = {
   no_factor: 'Bu kalem için bu yıl emisyon faktörü yok.',
 };
 
+const BLOCKED_TEXT_EN: Record<ItemBlockedReason, string> = {
+  not_monthly:
+    'This item is not monthly (for example, vehicles are entered daily with a fuel type) and cannot be entered here. Because the measurement partner’s API does not yet support choosing a fuel type, this item is not included in our calculation for now.',
+  option_required:
+    'This item needs a fuel/type choice; because the measurement partner’s API does not yet support that choice, it cannot be entered or included in the calculation.',
+  excluded: 'This item is not part of the carbon inventory.',
+  no_factor: 'There is no emission factor for this item this year.',
+};
+
 /**
  * Sağlayıcının "faktör verilemiyor" gerekçe kodları → kullanıcı dili.
  * Tanınmayan kod genel metinle döner (kod parantez içinde, destek için).
@@ -126,14 +143,28 @@ const PROVIDER_FACTOR_REASON_TEXT: Record<string, string> = {
   UNVERIFIED: 'Ölçüm ortağı bu faktörü henüz doğrulamadı; doğrulanana kadar hesaba katılamaz.',
 };
 
-export function providerFactorReasonText(reason: string | null | undefined): string {
+const PROVIDER_FACTOR_REASON_TEXT_EN: Record<string, string> = {
+  SOURCE_NOT_REDISTRIBUTABLE:
+    'Due to licence terms, the measurement partner cannot share this item’s emission factor with us (for example, the Türkiye grid electricity factor). Until the partner provides a shareable factor, this item cannot be included; no default value is used.',
+  OPTION_REQUIRED:
+    'This item needs a fuel/type choice; the measurement partner’s record interface does not support that choice yet.',
+  UNVERIFIED: 'The measurement partner has not verified this factor yet; it cannot be included until it is verified.',
+};
+
+export function providerFactorReasonText(reason: string | null | undefined, locale: Locale = 'tr'): string {
+  if (locale === 'en') {
+    if (reason && PROVIDER_FACTOR_REASON_TEXT_EN[reason]) return PROVIDER_FACTOR_REASON_TEXT_EN[reason];
+    return `The measurement partner cannot provide an emission factor for this item right now${reason ? ` (reason code: ${reason})` : ''}. Until a factor is provided, this item cannot be included; no default value is used.`;
+  }
   if (reason && PROVIDER_FACTOR_REASON_TEXT[reason]) return PROVIDER_FACTOR_REASON_TEXT[reason];
   return `Ölçüm ortağı bu kalem için şu anda emisyon faktörü veremiyor${reason ? ` (gerekçe kodu: ${reason})` : ''}. Faktör sağlanana kadar bu kalem hesaba katılamaz; varsayılan değer kullanılmaz.`;
 }
 
 /** Veri girişi açık ama faktör bekleniyor: formda gösterilen not. */
-export function factorPendingNote(reason: string | null | undefined): string {
-  return `${providerFactorReasonText(reason)} Kaydı yine de gönderebilirsiniz; ölçüm ortağının envanterinde yer alır.`;
+export function factorPendingNote(reason: string | null | undefined, locale: Locale = 'tr'): string {
+  return locale === 'en'
+    ? `${providerFactorReasonText(reason, locale)} You can still submit the record; it will be kept in the measurement partner’s inventory.`
+    : `${providerFactorReasonText(reason)} Kaydı yine de gönderebilirsiniz; ölçüm ortağının envanterinde yer alır.`;
 }
 
 /**
@@ -144,20 +175,23 @@ export function factorPendingNote(reason: string | null | undefined): string {
 export function blockedReasonText(
   reason: ItemBlockedReason,
   item?: Pick<ConnectHubItem, 'resolution_kind' | 'factor_status'>,
+  locale: Locale = 'tr',
 ): string {
+  const t = (tr: string, en: string) => tx(locale, tr, en);
+  const texts = locale === 'en' ? BLOCKED_TEXT_EN : BLOCKED_TEXT;
   if (reason === 'not_monthly' && item) {
-    if (item.resolution_kind === 'daily' && item.factor_status === 'option_required') return BLOCKED_TEXT.not_monthly;
+    if (item.resolution_kind === 'daily' && item.factor_status === 'option_required') return texts.not_monthly;
     if (item.resolution_kind === 'daily') {
-      return 'Bu kalem aylık değil; günlük kayıtla girilir ve bu ekrandan girilemez. Ölçüm ortağında onaylanan günlük kayıtlar ilgili ayın hesabına dahil edilir.';
+      return t('Bu kalem aylık değil; günlük kayıtla girilir ve bu ekrandan girilemez. Ölçüm ortağında onaylanan günlük kayıtlar ilgili ayın hesabına dahil edilir.', 'This item is not monthly; it is entered as daily records and cannot be entered here. Daily records approved by the measurement partner are included in that month’s calculation.');
     }
     if (item.resolution_kind === 'yearly') {
-      return 'Bu kalem aylık değil; yıllık kayıtla girilir ve bu ekrandan girilemez. Yıllık kayıtlar aylık hesaba dahil edilmez.';
+      return t('Bu kalem aylık değil; yıllık kayıtla girilir ve bu ekrandan girilemez. Yıllık kayıtlar aylık hesaba dahil edilmez.', 'This item is not monthly; it is entered as a yearly record and cannot be entered here. Yearly records are not included in the monthly calculation.');
     }
     if (item.resolution_kind === null) {
-      return 'Bu kalemin dönem türü tanınmadı; bu ekrandan girilemez.';
+      return t('Bu kalemin dönem türü tanınmadı; bu ekrandan girilemez.', 'This item’s period type was not recognised; it cannot be entered here.');
     }
   }
-  return BLOCKED_TEXT[reason];
+  return texts[reason];
 }
 
 /**
@@ -269,7 +303,10 @@ export function planSubmission(args: {
    */
   approved?: ProviderRecord[] | null;
   now: Date;
+  locale?: Locale;
 }): SubmissionPlan {
+  const locale = args.locale ?? 'tr';
+  const t = (tr: string, en: string) => tx(locale, tr, en);
   const byItem = new Map(args.items.map((i) => [i.id, i]));
   const byRecord = new Map(args.existing.map((r) => [r.item_id, r]));
   const plan: SubmissionPlan = { lines: [], skipped: [], errors: [], needs_confirmation: false };
@@ -280,14 +317,16 @@ export function planSubmission(args: {
     if (occ === null || !Number.isInteger(occ) || occ < 1 || occ > 40_000_000) {
       plan.errors.push({
         item_id: 'occupancy',
-        item_name: 'Dolu oda-gece',
-        message: 'Dolu oda-gece 1 veya daha büyük bir tam sayı olmalı.',
+        item_name: t('Dolu oda-gece', 'Occupied room-nights'),
+        message: t('Dolu oda-gece 1 veya daha büyük bir tam sayı olmalı.', 'Occupied room-nights must be a whole number of 1 or more.'),
       });
     } else if (args.maxOccupancy !== undefined && occ > args.maxOccupancy) {
       plan.errors.push({
         item_id: 'occupancy',
-        item_name: 'Dolu oda-gece',
-        message: `Dolu oda-gece bu ay için en fazla ${args.maxOccupancy.toLocaleString('tr-TR')} olabilir (oda × gün).`,
+        item_name: t('Dolu oda-gece', 'Occupied room-nights'),
+        message: locale === 'en'
+          ? `Occupied room-nights can be at most ${args.maxOccupancy.toLocaleString(intlLocale(locale))} this month (rooms × days).`
+          : `Dolu oda-gece bu ay için en fazla ${args.maxOccupancy.toLocaleString('tr-TR')} olabilir (oda × gün).`,
       });
     } else {
       plan.occupied_room_nights = occ;
@@ -296,13 +335,13 @@ export function planSubmission(args: {
 
   for (const draft of args.drafts) {
     const item = byItem.get(draft.item_id);
-    const name = item?.name ?? 'Bilinmeyen kalem';
+    const name = item?.name ?? t('Bilinmeyen kalem', 'Unknown item');
     if (!item) {
-      plan.errors.push({ item_id: draft.item_id, item_name: name, message: 'Bu kalem tesisiniz için açık değil.' });
+      plan.errors.push({ item_id: draft.item_id, item_name: name, message: t('Bu kalem tesisiniz için açık değil.', 'This item is not open for your property.') });
       continue;
     }
     if (seen.has(item.id)) {
-      plan.errors.push({ item_id: item.id, item_name: name, message: 'Aynı kalem bir ayda yalnızca bir kez girilebilir.' });
+      plan.errors.push({ item_id: item.id, item_name: name, message: t('Aynı kalem bir ayda yalnızca bir kez girilebilir.', 'Each item can be entered only once per month.') });
       continue;
     }
     seen.add(item.id);
@@ -315,20 +354,20 @@ export function planSubmission(args: {
       plan.errors.push({
         item_id: item.id,
         item_name: name,
-        message: item.blocked_reason ? blockedReasonText(item.blocked_reason) : 'Bu kalem girilemez.',
+        message: item.blocked_reason ? blockedReasonText(item.blocked_reason, item, locale) : t('Bu kalem girilemez.', 'This item cannot be entered.'),
       });
       continue;
     }
     const quantity = parseQuantity(draft.quantity);
     if (quantity === null || quantity < 0 || quantity > MAX_QUANTITY) {
-      plan.errors.push({ item_id: item.id, item_name: name, message: 'Geçerli bir miktar girin (0 veya daha büyük).' });
+      plan.errors.push({ item_id: item.id, item_name: name, message: t('Geçerli bir miktar girin (0 veya daha büyük).', 'Enter a valid amount (0 or more).') });
       continue;
     }
     if (!item.uoms.includes(draft.uom)) {
       plan.errors.push({
         item_id: item.id,
         item_name: name,
-        message: `Ölçü birimi ${item.uoms.join(', ')} olmalı.`,
+        message: locale === 'en' ? `The unit must be ${item.uoms.join(', ')}.` : `Ölçü birimi ${item.uoms.join(', ')} olmalı.`,
       });
       continue;
     }
@@ -514,8 +553,18 @@ const GATE_TEXT: Record<Exclude<PublishGate, { allowed: true }>['reason'], strin
     'Bu hesap Kapsam 1 ve 2 dışında (ör. Kapsam 3) ya da kapsamı belirtilmemiş satır içeriyor. Ölçüm ortağının kullanım izni yalnız Kapsam 1 ve 2 için geçerli; sonuç misafir ekranına alınamaz.',
 };
 
-export function publishGateText(gate: PublishGate): string | null {
-  return gate.allowed ? null : GATE_TEXT[gate.reason];
+const GATE_TEXT_EN: Record<Exclude<PublishGate, { allowed: true }>['reason'], string> = {
+  not_calculated: 'Complete this period’s calculation first.',
+  country_unverified:
+    'An emission factor could not be confirmed for your property’s country; the result is shown as a preview only.',
+  internal_use:
+    'Without the measurement partner’s permission to use its factors, the calculated value is not published to the guest screen. The guest screen keeps showing the current contribution.',
+  scope_not_permitted:
+    'This calculation includes lines outside Scope 1 and 2 (e.g. Scope 3) or lines without a scope. The measurement partner’s usage permission covers Scope 1 and 2 only; the result cannot be published to the guest screen.',
+};
+
+export function publishGateText(gate: PublishGate, locale: Locale = 'tr'): string | null {
+  return gate.allowed ? null : (locale === 'en' ? GATE_TEXT_EN : GATE_TEXT)[gate.reason];
 }
 
 // --- Dönem ve form yardımcıları (E) -------------------------------------
@@ -576,8 +625,15 @@ const UOM_LABELS: Record<string, string> = {
  * gönderilen değer her zaman API'nin verdiği koddur (otele özel birimler
  * desteklenir).
  */
-export function uomLabel(code: string): string {
-  return UOM_LABELS[code.trim().toLowerCase()] ?? code;
+const UOM_LABELS_EN: Record<string, string> = {
+  l: 'Litre', litre: 'Litre', liter: 'Litre', t: 'tonne', ton: 'tonne', tonne: 'tonne',
+  gallon: 'Gallon (US)', 'us gallon': 'Gallon (US)', mile: 'mile',
+};
+
+export function uomLabel(code: string, locale: Locale = 'tr'): string {
+  const key = code.trim().toLowerCase();
+  if (locale === 'en' && UOM_LABELS_EN[key]) return UOM_LABELS_EN[key];
+  return UOM_LABELS[key] ?? code;
 }
 
 export interface ItemGroup {
@@ -597,13 +653,20 @@ const SCOPE_TITLES: Record<number, string> = {
  * sabit başlık listesi yok). Aylık ve yazılabilir olanlar önce; kapsamı
  * bilinmeyenler "Diğer kalemler"de.
  */
-export function groupItems(items: ConnectHubItem[]): ItemGroup[] {
+const SCOPE_TITLES_EN: Record<number, string> = {
+  1: 'Scope 1 · direct (fuel, gas)',
+  2: 'Scope 2 · purchased energy',
+  3: 'Scope 3 · other indirect',
+};
+
+export function groupItems(items: ConnectHubItem[], locale: Locale = 'tr'): ItemGroup[] {
+  const titles = locale === 'en' ? SCOPE_TITLES_EN : SCOPE_TITLES;
   const order = (i: ConnectHubItem) => (i.writable ? 0 : 1);
   const groups = new Map<string, ItemGroup>();
   for (const item of items) {
     const key = item.scope && SCOPE_TITLES[item.scope] ? `s${item.scope}` : 'other';
     if (!groups.has(key)) {
-      groups.set(key, { key, title: item.scope && SCOPE_TITLES[item.scope] ? SCOPE_TITLES[item.scope] : 'Diğer kalemler', items: [] });
+      groups.set(key, { key, title: item.scope && titles[item.scope] ? titles[item.scope] : tx(locale, 'Diğer kalemler', 'Other items'), items: [] });
     }
     groups.get(key)!.items.push(item);
   }
@@ -660,13 +723,44 @@ export function isLinkMissing(r: Readiness | null | undefined): boolean {
 
 /** Bağlantı eksikken düğmelerin yanında tekrar edilen kısa gerekçe (uzun metin üstteki kartta). */
 export const LINK_MISSING_SHORT = 'Ölçüm ortağı bağlantısı kurulunca kullanılabilir.';
+export const LINK_MISSING_SHORT_EN = 'Available once the measurement partner connection is set up.';
 
-export function readinessText(r: Readiness): string | null {
-  return r.ready ? null : READINESS_TEXT[r.reason];
+const READINESS_TEXT_EN: Record<Exclude<Readiness, { ready: true }>['reason'], string> = {
+  schema: 'Carbon measurement is not enabled in this environment yet.',
+  not_configured: 'The measurement partner connection is not configured in this environment.',
+  not_linked: 'Your property is not connected to the measurement partner yet. The Green Gold team sets up the connection; until then, consumption cannot be submitted or calculated.',
+  environment: 'The property connection belongs to another environment (test/live); the connection needs to be renewed.',
+  write_key: 'Permission to send data to the measurement partner is not set up.',
+  read_key: 'Permission to read from the measurement partner is not set up; calculations cannot be run.',
+  profile: 'Complete the property profile before calculating.',
+};
+
+export function linkMissingShort(locale: Locale = 'tr'): string {
+  return locale === 'en' ? LINK_MISSING_SHORT_EN : LINK_MISSING_SHORT;
+}
+
+export function readinessText(r: Readiness, locale: Locale = 'tr'): string | null {
+  return r.ready ? null : (locale === 'en' ? READINESS_TEXT_EN : READINESS_TEXT)[r.reason];
 }
 
 /** Kayıt için kullanıcıya gösterilecek açıklama (durum + varsa sağlayıcı iletisi). */
-export function recordNote(record: ActivityRecord, now: Date): string | null {
+export function recordNote(record: ActivityRecord, now: Date, locale: Locale = 'tr'): string | null {
+  if (locale === 'en') {
+    switch (record.status) {
+      case 'rejected':
+        return record.error_message
+          ? `The measurement partner did not accept it: ${record.error_message}. Correct the value and send it again.`
+          : 'The measurement partner did not accept the record. Check the value and send it again.';
+      case 'outcome_unknown':
+        return 'The connection dropped before a response. Re-sending is safe; no duplicate is created.';
+      case 'sending':
+        return isSendingStale(record.sent_at, now)
+          ? 'Sending did not complete. Re-sending is safe.'
+          : 'Sending. Refresh the page in a few minutes.';
+      case 'accepted':
+        return record.warnings.length ? `Warning: ${record.warnings.join(', ')}` : null;
+    }
+  }
   switch (record.status) {
     case 'rejected':
       return record.error_message

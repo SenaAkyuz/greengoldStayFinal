@@ -1,4 +1,5 @@
-import Link from 'next/link';
+import Link from '@/lib/i18n/link';
+import { Tx } from '@/lib/i18n/Tx';
 import type { CSSProperties, ReactNode } from 'react';
 import { cx } from './cx';
 import styles from './Stepper.module.css';
@@ -14,11 +15,11 @@ export interface StepItem {
   href?: string;
 }
 
-const STATE_TEXT: Record<StepState, string> = {
-  done: 'tamamlandı',
-  current: 'şu anki adım',
-  upcoming: 'sıradaki',
-  blocked: 'beklemede',
+const STATE_TEXT: Record<StepState, { tr: string; en: string }> = {
+  done: { tr: 'tamamlandı', en: 'completed' },
+  current: { tr: 'şu anki adım', en: 'current step' },
+  upcoming: { tr: 'sıradaki', en: 'upcoming' },
+  blocked: { tr: 'beklemede', en: 'waiting' },
 };
 
 /** Adım göstergesi: masaüstünde yatay, mobilde dikey. */
@@ -46,7 +47,7 @@ export function Stepper({
               </span>
               <span className={styles.text}>
                 <span className={styles.label}>{step.label}</span>
-                <span className="sr-only">, {STATE_TEXT[step.state]}</span>
+                <span className="sr-only">, <Tx {...STATE_TEXT[step.state]} /></span>
                 {step.status && (
                   <span className={styles.status}>{step.status}</span>
                 )}

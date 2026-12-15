@@ -8,6 +8,8 @@ import type {
   HotelInfo,
 } from '@/lib/api';
 import { saveSettings, type SettingsState } from '../ayarlar/actions';
+import { useLocale } from '@/lib/i18n/client';
+import { intlLocale, tx } from '@/lib/i18n/locale';
 
 const COMMON_TZ = [
   'Europe/Istanbul',
@@ -31,6 +33,8 @@ export function SettingsForm({
   carbonOptions: CarbonOptions | null;
   providerStatus: CarbonProviderStatus | null;
 }) {
+  const locale = useLocale();
+  const t = (tr: string, en: string) => tx(locale, tr, en);
   const [state, formAction, isPending] = useActionState(
     saveSettings,
     initialState,
@@ -50,7 +54,7 @@ export function SettingsForm({
       ? 'Premium'
       : hotel.hotel_type === 'resort'
         ? 'Resort'
-        : 'Şehir (city)';
+        : t('Şehir (city)', 'City');
 
   const addOrigin = () => {
     const v = originDraft.trim().replace(/\/+$/, '');
@@ -67,7 +71,7 @@ export function SettingsForm({
           role="status"
           className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800"
         >
-          Görüntüleme hesabı · değişiklikler kaydedilmez.
+          {t('Görüntüleme hesabı · değişiklikler kaydedilmez.', 'View-only account · changes are not saved.')}
         </div>
       )}
 
@@ -86,10 +90,10 @@ export function SettingsForm({
       {/* Düzenlenebilir */}
       <section className="gg-card p-6">
         <h2 className="text-sm font-semibold text-neutral-900">
-          Otel bilgileri
+          {t('Otel bilgileri', 'Hotel details')}
         </h2>
         <div className="mt-4 grid grid-cols-1 gap-5 sm:grid-cols-2">
-          <Field label="Otel adı" htmlFor="name">
+          <Field label={t('Otel adı', 'Hotel name')} htmlFor="name">
             <input
               id="name"
               name="name"
@@ -101,7 +105,7 @@ export function SettingsForm({
             />
           </Field>
 
-          <Field label="Şehir" htmlFor="city">
+          <Field label={t('Şehir', 'City')} htmlFor="city">
             <input
               id="city"
               name="city"
@@ -113,9 +117,9 @@ export function SettingsForm({
           </Field>
 
           <Field
-            label="Zaman dilimi"
+            label={t('Zaman dilimi', 'Time zone')}
             htmlFor="timezone"
-            hint="Raporların gün/ay sınırları bu diline göre hesaplanır."
+            hint={t('Raporların gün/ay sınırları bu diline göre hesaplanır.', 'Day and month boundaries in reports are calculated in this time zone.')}
           >
             <input
               id="timezone"
@@ -138,11 +142,10 @@ export function SettingsForm({
       {/* İzin verilen origin'ler — Entegrasyon ekranı bu çapaya bağlanır (UX-6.2). */}
       <section id="izinli-domainler" className="gg-card p-6" style={{ scrollMarginTop: 'calc(var(--ds-topbar-height) + 16px)' }}>
         <h2 className="text-sm font-semibold text-neutral-900">
-          İzin verilen alan adları (origin)
+          {t('İzin verilen alan adları (origin)', 'Allowed domains (origins)')}
         </h2>
         <p className="mt-1 text-xs text-neutral-500">
-          Widget yalnızca bu domain&apos;lerden çalışır. Canlıya almadan önce
-          otelin sitesini ekleyin (ör. <code>https://oteliniz.com</code>).
+          {t('Widget yalnızca bu domain’lerden çalışır. Canlıya almadan önce otelin sitesini ekleyin', 'The widget only runs on these domains. Add the hotel’s site before going live')} ({t('ör.', 'e.g.')} <code>https://oteliniz.com</code>).
         </p>
 
         {/* Hidden input'lar: origins formData ile gider (boşsa temizlenir). */}
@@ -153,7 +156,7 @@ export function SettingsForm({
         <div className="mt-4 flex flex-wrap gap-2">
           {origins.length === 0 && (
             <span className="text-sm text-neutral-400">
-              Henüz origin yok — widget hiçbir sitede çalışmaz.
+              {t('Henüz origin yok — widget hiçbir sitede çalışmaz.', 'No origins yet — the widget will not run on any site.')}
             </span>
           )}
           {origins.map((o) => (
@@ -165,7 +168,7 @@ export function SettingsForm({
               <button
                 type="button"
                 onClick={() => removeOrigin(o)}
-                aria-label={`${o} kaldır`}
+                aria-label={locale === 'en' ? `Remove ${o}` : `${o} kaldır`}
                 className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded text-emerald-600 hover:text-emerald-900 focus:outline-none focus:ring-2 focus:ring-emerald-600/40"
               >
                 ×
@@ -193,24 +196,24 @@ export function SettingsForm({
             onClick={addOrigin}
             className="inline-flex min-h-[44px] shrink-0 items-center rounded-lg border border-neutral-300 px-3 text-sm font-medium text-neutral-700 transition hover:bg-neutral-50 focus:outline-none focus:ring-2 focus:ring-[var(--ds-color-data-1)]/40"
           >
-            Ekle
+            {t('Ekle', 'Add')}
           </button>
         </div>
       </section>
 
       {/* Marka (otel düzenleyebilir) */}
       <section className="gg-card p-6">
-        <h2 className="text-sm font-semibold text-neutral-900">Marka</h2>
+        <h2 className="text-sm font-semibold text-neutral-900">{t('Marka', 'Brand')}</h2>
         <p className="mt-1 text-xs text-neutral-500">
-          Logo ve aksan rengi widget’ta görünür. Logo yalnızca{' '}
-          <code>https</code> adres olabilir; renk 6 haneli hex (#RRGGBB).
+          {t('Logo ve aksan rengi widget’ta görünür. Logo yalnızca', 'The logo and accent colour appear in the widget. The logo must be an')}{' '}
+          <code>https</code> {t('adres olabilir; renk 6 haneli hex (#RRGGBB).', 'address; the colour must be 6-digit hex (#RRGGBB).')}
         </p>
 
         <div className="mt-4 grid grid-cols-1 gap-5 sm:grid-cols-2">
           <Field
-            label="Logo URL (https)"
+            label={t('Logo URL (https)', 'Logo URL (https)')}
             htmlFor="logo_url"
-            hint="Boş bırakılırsa varsayılan yaprak simgesi kullanılır."
+            hint={t('Boş bırakılırsa varsayılan yaprak simgesi kullanılır.', 'If left empty, the default leaf icon is used.')}
           >
             <input
               id="logo_url"
@@ -224,11 +227,11 @@ export function SettingsForm({
             />
           </Field>
 
-          <Field label="Marka rengi" htmlFor="brand_color_text">
+          <Field label={t('Marka rengi', 'Brand colour')} htmlFor="brand_color_text">
             <div className="flex items-center gap-2">
               <input
                 type="color"
-                aria-label="Renk seçici"
+                aria-label={t('Renk seçici', 'Colour picker')}
                 value={accent}
                 onChange={(e) => setBrandColor(e.currentTarget.value)}
                 className="h-9 w-10 shrink-0 cursor-pointer rounded-lg border border-neutral-300 bg-white p-0.5"
@@ -248,13 +251,13 @@ export function SettingsForm({
                   onClick={() => setBrandColor('')}
                   className="inline-flex min-h-[44px] shrink-0 items-center rounded-lg border border-neutral-300 px-2.5 text-xs font-medium text-neutral-600 hover:bg-neutral-50 focus:outline-none focus:ring-2 focus:ring-[var(--ds-color-data-1)]/40"
                 >
-                  Temizle
+                  {t('Temizle', 'Clear')}
                 </button>
               )}
             </div>
             {brandColor && !validColor && (
               <span className="mt-1 block text-xs text-amber-600">
-                Geçersiz renk — #RRGGBB biçiminde olmalı.
+                {t('Geçersiz renk — #RRGGBB biçiminde olmalı.', 'Invalid colour — it must be in #RRGGBB format.')}
               </span>
             )}
           </Field>
@@ -266,7 +269,7 @@ export function SettingsForm({
 
         {/* Canlı küçük önizleme */}
         <div className="mt-5">
-          <span className="text-xs font-medium text-neutral-500">Önizleme</span>
+          <span className="text-xs font-medium text-neutral-500">{t('Önizleme', 'Preview')}</span>
           <div className="mt-2 inline-flex items-center gap-2.5 rounded-xl border border-neutral-200 bg-white px-3 py-2">
             <span
               className="grid h-8 w-8 place-items-center overflow-hidden rounded-lg text-white"
@@ -284,7 +287,7 @@ export function SettingsForm({
               )}
             </span>
             <span className="text-sm font-semibold" style={{ color: accent }}>
-              Katkıyı ekle
+              {t('Katkıyı ekle', 'Add contribution')}
             </span>
           </div>
         </div>
@@ -293,36 +296,36 @@ export function SettingsForm({
       {/* Read-only / korumalı */}
       <section className="gg-card p-6">
         <h2 className="text-sm font-semibold text-neutral-900">
-          Sabit alanlar
+          {t('Sabit alanlar', 'Fixed fields')}
         </h2>
         <p className="mt-1 text-xs text-neutral-500">
-          Bu alanlar panelden değiştirilemez.
+          {t('Bu alanlar panelden değiştirilemez.', 'These fields cannot be changed from the dashboard.')}
         </p>
         <div className="mt-4 grid grid-cols-1 gap-5 sm:grid-cols-2">
           <ReadOnlyField
-            label="Para birimi"
+            label={t('Para birimi', 'Currency')}
             value={hotel.currency}
-            note="Şimdilik sabit (çoklu para birimi Faz 2)."
+            note={t('Şimdilik sabit (çoklu para birimi Faz 2).', 'Fixed for now (multiple currencies in Phase 2).')}
           />
           <ReadOnlyField
-            label="Komisyon oranı"
-            value={`%${hotel.commission_rate.toLocaleString('tr-TR')}`}
-            note="Green Gold sözleşmesi; buradan değiştirilemez."
+            label={t('Komisyon oranı', 'Commission rate')}
+            value={locale === 'en' ? `${hotel.commission_rate.toLocaleString(intlLocale(locale))}%` : `%${hotel.commission_rate.toLocaleString('tr-TR')}`}
+            note={t('Green Gold sözleşmesi; buradan değiştirilemez.', 'Set by the Green Gold contract; it cannot be changed here.')}
           />
           <ReadOnlyField
-            label="Otel tipi"
+            label={t('Otel tipi', 'Hotel type')}
             value={hotelTypeLabel}
-            note="Tanımlayıcı alan (şehir/premium ayrımı); Green Gold belirler."
+            note={t('Tanımlayıcı alan (şehir/premium ayrımı); Green Gold belirler.', 'Descriptive field (city/premium); set by Green Gold.')}
           />
           <ReadOnlyField
-            label="Kayıtlı CO₂e katsayısı"
-            value={`${hotel.estimated_co2_per_night_kg.toLocaleString('tr-TR')} kgCO₂e/oda-gece`}
-            note={hotel.carbon_pricing ? "Son kaydedilen hesap." : "Karbon hesabı henüz oluşturulmadı; varsayılan katsayı kullanılıyor."}
+            label={t('Kayıtlı CO₂e katsayısı', 'Saved CO₂e coefficient')}
+            value={`${hotel.estimated_co2_per_night_kg.toLocaleString(intlLocale(locale))} ${t('kgCO₂e/oda-gece', 'kgCO₂e/room-night')}`}
+            note={hotel.carbon_pricing ? t('Son kaydedilen hesap.', 'The last saved calculation.') : t('Karbon hesabı henüz oluşturulmadı; varsayılan katsayı kullanılıyor.', 'No carbon calculation has been created yet; the default coefficient is used.')}
           />
           <ReadOnlyField
-            label="Widget anahtarı"
+            label={t('Widget anahtarı', 'Widget key')}
             value={hotel.public_widget_key}
-            note="Entegrasyon kodundaki genel anahtar."
+            note={t('Entegrasyon kodundaki genel anahtar.', 'The public key in the integration code.')}
             mono
           />
         </div>
@@ -334,7 +337,7 @@ export function SettingsForm({
           disabled={isPending}
           className="min-h-[44px] rounded-lg bg-[var(--ds-palette-pine-700)] px-5 text-sm font-semibold text-white transition hover:bg-[var(--ds-color-heading)] focus:outline-none focus:ring-2 focus:ring-[var(--ds-color-data-1)]/30 disabled:opacity-60"
         >
-          {isPending ? 'Kaydediliyor…' : 'Kaydet'}
+          {isPending ? t('Kaydediliyor…', 'Saving…') : t('Kaydet', 'Save')}
         </button>
         {state.status === 'success' && (
           <span className="text-sm font-medium text-emerald-700">

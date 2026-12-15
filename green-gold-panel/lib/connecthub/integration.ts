@@ -12,6 +12,7 @@
 import type { UiTone } from '../carbon-ui/status';
 import { canCalculate, canSubmit, readinessText } from './logic';
 import type { ConnectHubStatus, PeriodList } from './types';
+import { tx, type Locale } from '../i18n/locale';
 
 export interface StatusFact {
   key: string;
@@ -33,62 +34,64 @@ const yesNo = (ok: boolean, yes: string, no: string, noTone: UiTone = 'warning')
   ok ? { value: yes, tone: 'success' } : { value: no, tone: noTone };
 
 const ENV_LABEL: Record<string, string> = { sandbox: 'Test (sandbox)', production: 'Canlı' };
+const ENV_LABEL_EN: Record<string, string> = { sandbox: 'Test (sandbox)', production: 'Live' };
 
-export function envLabel(env: string | null | undefined): string {
+export function envLabel(env: string | null | undefined, locale: Locale = 'tr'): string {
   if (!env) return '—';
-  return ENV_LABEL[env] ?? env;
+  return (locale === 'en' ? ENV_LABEL_EN : ENV_LABEL)[env] ?? env;
 }
 
-export function integrationModel(status: ConnectHubStatus): IntegrationModel {
+export function integrationModel(status: ConnectHubStatus, locale: Locale = 'tr'): IntegrationModel {
+  const t = (tr: string, en: string) => tx(locale, tr, en);
   const submit = canSubmit(status);
   const calc = canCalculate(status);
   const facts: StatusFact[] = [];
 
   facts.push({
     key: 'schema',
-    label: 'Ölçüm altyapısı',
-    ...yesNo(status.schema_ready, 'Etkin', 'Bu ortamda henüz etkin değil'),
+    label: t('Ölçüm altyapısı', 'Measurement infrastructure'),
+    ...yesNo(status.schema_ready, t('Etkin', 'Active'), t('Bu ortamda henüz etkin değil', 'Not enabled in this environment yet')),
   });
   facts.push({
     key: 'link',
-    label: 'Tesis bağlantısı',
+    label: t('Tesis bağlantısı', 'Property connection'),
     ...(status.link
-      ? { value: status.link.unit_name ?? 'Bağlı', tone: 'success' as const }
-      : { value: 'Bağlı değil', tone: 'warning' as const }),
+      ? { value: status.link.unit_name ?? t('Bağlı', 'Connected'), tone: 'success' as const }
+      : { value: t('Bağlı değil', 'Not connected'), tone: 'warning' as const }),
   });
-  facts.push({ key: 'env', label: 'Ortam', value: envLabel(status.environment), tone: 'neutral' });
+  facts.push({ key: 'env', label: t('Ortam', 'Environment'), value: envLabel(status.environment, locale), tone: 'neutral' });
   if (status.link) {
     facts.push({
       key: 'env-match',
-      label: 'Bağlantı ortamı',
+      label: t('Bağlantı ortamı', 'Connection environment'),
       ...(status.environment_matches === false
-        ? { value: `${envLabel(status.link.environment)} · eşleşmiyor`, tone: 'danger' as const }
-        : { value: `${envLabel(status.link.environment)} · uygun`, tone: 'success' as const }),
+        ? { value: `${envLabel(status.link.environment, locale)} · ${t('eşleşmiyor', 'does not match')}`, tone: 'danger' as const }
+        : { value: `${envLabel(status.link.environment, locale)} · ${t('uygun', 'matches')}`, tone: 'success' as const }),
     });
   }
-  facts.push({ key: 'write', label: 'Veri gönderme yetkisi', ...yesNo(status.write_key_ready, 'Hazır', 'Tanımlı değil') });
-  facts.push({ key: 'read', label: 'Okuma yetkisi (hesap)', ...yesNo(status.read_key_ready, 'Hazır', 'Tanımlı değil') });
+  facts.push({ key: 'write', label: t('Veri gönderme yetkisi', 'Permission to send data'), ...yesNo(status.write_key_ready, t('Hazır', 'Ready'), t('Tanımlı değil', 'Not set up')) });
+  facts.push({ key: 'read', label: t('Okuma yetkisi (hesap)', 'Read permission (calculation)'), ...yesNo(status.read_key_ready, t('Hazır', 'Ready'), t('Tanımlı değil', 'Not set up')) });
   facts.push({
     key: 'profile',
-    label: 'Tesis profili',
+    label: t('Tesis profili', 'Property profile'),
     ...(status.profile
       ? status.profile.country_code
-        ? { value: `Kayıtlı · ${status.profile.rooms} oda`, tone: 'success' as const }
-        : { value: 'Kayıtlı · ülke kodu eksik', tone: 'warning' as const }
-      : { value: 'Doldurulmadı', tone: 'warning' as const }),
+        ? { value: locale === 'en' ? `Saved · ${status.profile.rooms} rooms` : `Kayıtlı · ${status.profile.rooms} oda`, tone: 'success' as const }
+        : { value: t('Kayıtlı · ülke kodu eksik', 'Saved · country code missing'), tone: 'warning' as const }
+      : { value: t('Doldurulmadı', 'Not completed'), tone: 'warning' as const }),
   });
 
   const ok = submit.ready && calc.ready;
   return {
     headline: ok
-      ? 'Ölçüm ortağı bağlantısı hazır: veri gönderebilir ve hesaplayabilirsiniz.'
+      ? t('Ölçüm ortağı bağlantısı hazır: veri gönderebilir ve hesaplayabilirsiniz.', 'The measurement partner connection is ready: you can send data and calculate.')
       : submit.ready
-        ? 'Veri gönderebilirsiniz; hesaplama için eksik var.'
-        : 'Ölçüm ortağı bağlantısı henüz tamamlanmadı.',
+        ? t('Veri gönderebilirsiniz; hesaplama için eksik var.', 'You can send data; something is still missing for calculations.')
+        : t('Ölçüm ortağı bağlantısı henüz tamamlanmadı.', 'The measurement partner connection is not complete yet.'),
     tone: ok ? 'success' : submit.ready ? 'info' : 'warning',
     facts,
-    submitText: readinessText(submit),
-    calculateText: submit.ready ? readinessText(calc) : null,
+    submitText: readinessText(submit, locale),
+    calculateText: submit.ready ? readinessText(calc, locale) : null,
   };
 }
 

@@ -5,7 +5,7 @@ import { createClient } from '@/lib/supabase/server';
 // Yalnızca allow-list edilmiş relative hedefler — open redirect'i engeller.
 // /reset-password: şifre kurtarma (recovery). /set-password: yeni kullanıcı davet
 // akışı — ayrı tutulur, karıştırılmaz.
-const ALLOWED_NEXT = new Set(['/reset-password', '/set-password']);
+const ALLOWED_NEXT = new Set(['/reset-password', '/set-password', '/en/reset-password', '/en/set-password']);
 
 // token_hash ile gelebilecek OTP tipleri (recovery + davet/set-password).
 const OTP_TYPES = new Set<EmailOtpType>([

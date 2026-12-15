@@ -1,6 +1,7 @@
-import type { CSSProperties } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 import { cx } from './cx';
 import styles from './ColumnChart.module.css';
+import { Tx } from '@/lib/i18n/Tx';
 
 export interface ColumnDatum {
   key: string;
@@ -19,13 +20,17 @@ export function ColumnChart({
   data,
   caption,
   legend = true,
-  legendLabels = { on: 'Hesaplanan ay', current: 'Seçili ay', missing: 'Sonuç yok' },
+  legendLabels = {
+    on: <Tx tr="Hesaplanan ay" en="Calculated month" />,
+    current: <Tx tr="Seçili ay" en="Selected month" />,
+    missing: <Tx tr="Sonuç yok" en="No result" />,
+  },
 }: {
   data: ColumnDatum[];
   caption: string;
   legend?: boolean;
   /** Gösterge metinleri (ör. günlük seri için "Görüntülenme", "Katkı niyeti olan gün"). */
-  legendLabels?: { on: string; current: string; missing?: string | null };
+  legendLabels?: { on: ReactNode; current: ReactNode; missing?: ReactNode | null };
 }) {
   // Uzun serilerde (ör. 30 gün) etiketler sıkışmasın: yaklaşık 7 etiket.
   const step = data.length > 14 ? Math.ceil(data.length / 7) : 1;

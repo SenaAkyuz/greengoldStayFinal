@@ -12,6 +12,9 @@ import { connecthub, type ApiResult } from './client';
 import { userMessage } from './errors';
 import { planSubmission, resendDrafts, type DraftLine, type SubmissionPlan } from './logic';
 import type { ActivityRecord, SubmitPeriodResult } from './types';
+import { tx, type Locale } from '../i18n/locale';
+// `summarizeSent` istemci bileşenleri de kullandığı için entry-state'e taşındı.
+export { summarizeSent } from './entry-state';
 
 const inFlight = new Set<string>();
 
@@ -36,6 +39,7 @@ interface CommonArgs {
   maxOccupancy?: number;
   now?: Date;
   api?: SubmitApi;
+  locale?: Locale;
 }
 
 export type OccupancyOutcome =
@@ -55,9 +59,11 @@ export async function saveOccupancyOnly(args: {
   occupancy: string;
   maxOccupancy?: number;
   api?: Pick<typeof connecthub, 'period' | 'setOccupancy'>;
+  locale?: Locale;
 }): Promise<OccupancyOutcome> {
   const api = args.api ?? connecthub;
-  if (!args.occupancy.trim()) return { kind: 'invalid', message: 'Dolu oda-gece sayısını girin.' };
+  const locale = args.locale ?? 'tr';
+  if (!args.occupancy.trim()) return { kind: 'invalid', message: tx(locale, 'Dolu oda-gece sayısını girin.', 'Enter the number of occupied room-nights.') };
   const plan = planSubmission({
     drafts: [],
     items: [],
@@ -65,17 +71,18 @@ export async function saveOccupancyOnly(args: {
     occupancy: args.occupancy,
     maxOccupancy: args.maxOccupancy,
     now: new Date(),
+    locale,
   });
   if (plan.errors.length || plan.occupied_room_nights === undefined) {
-    return { kind: 'invalid', message: plan.errors[0]?.message ?? 'Dolu oda-gece geçersiz.' };
+    return { kind: 'invalid', message: plan.errors[0]?.message ?? tx(locale, 'Dolu oda-gece geçersiz.', 'Occupied room-nights is invalid.') };
   }
   const detail = await api.period(args.token, args.period);
-  if (detail.error || !detail.data) return { kind: 'error', message: userMessage(detail) };
+  if (detail.error || !detail.data) return { kind: 'error', message: userMessage(detail, locale) };
   if (detail.data.occupied_room_nights === plan.occupied_room_nights) {
     return { kind: 'unchanged', occupied_room_nights: plan.occupied_room_nights };
   }
   const saved = await api.setOccupancy(args.token, args.period, plan.occupied_room_nights);
-  if (saved.error) return { kind: 'error', message: userMessage(saved) };
+  if (saved.error) return { kind: 'error', message: userMessage(saved, locale) };
   return { kind: 'saved', occupied_room_nights: plan.occupied_room_nights };
 }
 
@@ -109,6 +116,7 @@ async function run(
   withApproved = false,
 ): Promise<SubmitOutcome> {
   const api = args.api ?? connecthub;
+  const locale = args.locale ?? 'tr';
   const key = `${args.lockScope}:${args.period}`;
   if (inFlight.has(key)) return { kind: 'busy' };
   inFlight.add(key);
@@ -123,7 +131,7 @@ async function run(
         : Promise.resolve(null),
     ]);
     const failed = firstError(items, detail);
-    if (failed) return { kind: 'error', message: userMessage(failed) };
+    if (failed) return { kind: 'error', message: userMessage(failed, locale) };
 
     const { drafts, occupancy } = source(detail.data!.records);
     const plan = planSubmission({
@@ -134,6 +142,7 @@ async function run(
       occupancy,
       maxOccupancy: args.maxOccupancy,
       now: args.now ?? new Date(),
+      locale,
     });
     if (plan.errors.length) return { kind: 'invalid', plan };
     if (plan.needs_confirmation && !confirmCorrections) {
@@ -148,7 +157,7 @@ async function run(
       // Kayıt yok ama doluluk değiştiyse yalnız onu kaydet (sağlayıcıya gitmez).
       if (occupancyChanged) {
         const saved = await api.setOccupancy(args.token, args.period, plan.occupied_room_nights!);
-        if (saved.error) return { kind: 'error', message: userMessage(saved), plan };
+        if (saved.error) return { kind: 'error', message: userMessage(saved, locale), plan };
         return { kind: 'occupancy_saved', plan };
       }
       return { kind: 'nothing_to_send', plan };
@@ -163,7 +172,7 @@ async function run(
         ...(note ? { note } : {}),
       })),
     });
-    if (sent.error || !sent.data) return { kind: 'error', message: userMessage(sent), plan };
+    if (sent.error || !sent.data) return { kind: 'error', message: userMessage(sent, locale), plan };
     return { kind: 'sent', plan, result: sent.data };
   } finally {
     inFlight.delete(key);
@@ -174,14 +183,3 @@ function firstError(...results: ApiResult<unknown>[]) {
   return results.find((r) => r.error !== null || r.data === null) ?? null;
 }
 
-/** Gönderim sonucunun kullanıcı özeti (ekranda tek satır). */
-export function summarizeSent(result: SubmitPeriodResult): string {
-  const parts: string[] = [];
-  if (result.accepted) parts.push(`${result.accepted} kayıt alındı, onay bekliyor`);
-  if (result.rejected) parts.push(`${result.rejected} kayıt kabul edilmedi`);
-  if (result.outcome_unknown) {
-    parts.push(`${result.outcome_unknown} kaydın sonucu belirsiz (yeniden göndermek güvenli)`);
-  }
-  if (result.period_closed) parts.push('dönem ölçüm ortağında kapatılmış');
-  return parts.length ? parts.join(' · ') : 'Gönderilecek kayıt yoktu.';
-}

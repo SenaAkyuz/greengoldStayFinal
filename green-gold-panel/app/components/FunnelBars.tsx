@@ -1,5 +1,7 @@
 import type { InteractionFunnel } from '@/lib/api';
 import { formatNumber, formatPercent } from '@/lib/format';
+import type { Locale } from '@/lib/i18n/locale';
+import { Tx } from '@/lib/i18n/Tx';
 
 // Görüntülendi → Seçildi → Katkı butonu. Sayı VE geçiş oranı birlikte; anlam
 // yalnızca renkle değil metinle taşınır.
@@ -25,11 +27,13 @@ export function FunnelBars({
   labels,
   variant,
   className,
+  locale = 'tr',
 }: {
   funnel: InteractionFunnel;
   labels: readonly [viewed: string, selected: string, clicked: string];
   variant: keyof typeof VARIANTS;
   className: string;
+  locale?: Locale;
 }) {
   const style = VARIANTS[variant];
   const { viewed, selected, clicked } = funnel.stages;
@@ -49,7 +53,7 @@ export function FunnelBars({
           <div className="flex items-baseline justify-between text-sm">
             <span className="font-medium text-neutral-700">{stage.label}</span>
             <span className="tabular-nums font-semibold text-neutral-900">
-              {formatNumber(stage.count)}
+              {formatNumber(stage.count, locale)}
               <span className="ml-1 text-xs font-normal text-neutral-400">
                 tekil oturum
               </span>
@@ -66,7 +70,7 @@ export function FunnelBars({
           </div>
           {i < transitions.length && (
             <div className="mt-1.5 pl-1 text-xs text-neutral-500">
-              ↓ {formatPercent(transitions[i])} bir sonraki adıma geçti
+              ↓ {formatPercent(transitions[i], locale)} <Tx tr="bir sonraki adıma geçti" en="moved to the next step" />
             </div>
           )}
         </div>

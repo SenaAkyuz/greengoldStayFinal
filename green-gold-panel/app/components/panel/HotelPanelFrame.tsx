@@ -7,6 +7,9 @@ import {
 } from './icons';
 import { SignOutControl } from './SignOutControl';
 import styles from './panel.module.css';
+import { useLocale } from '@/lib/i18n/client';
+import { tx, type Locale } from '@/lib/i18n/locale';
+import { LanguageSwitch } from '@/lib/i18n/LanguageSwitch';
 
 /**
  * Gerçek otel paneli çerçevesi (yeni tasarım). Menü öğeleri ve davranışlar
@@ -18,40 +21,46 @@ import styles from './panel.module.css';
  * G aşamasında tüm sayfalar bu çerçeveye geçti.
  * E aşamasında "Karbon ölçümü" (/karbon-olcumu) eklendi.
  */
-export const LIVE_NAV: NavGroup[] = [
-  { items: [{ key: 'overview', label: 'Genel bakış', href: '/', icon: <IconGrid /> }] },
+export function liveNav(locale: Locale): NavGroup[] {
+  const t = (tr: string, en: string) => tx(locale, tr, en);
+  return [
+  { items: [{ key: 'overview', label: t('Genel bakış', 'Overview'), href: '/', icon: <IconGrid /> }] },
   {
-    title: 'Karbon',
+    title: t('Karbon', 'Carbon'),
     items: [
-      { key: 'measurement', label: 'Karbon ölçümü', href: '/karbon-olcumu', icon: <IconGauge /> },
-      { key: 'carbon', label: 'Karbon etkisi', href: '/karbon', icon: <IconLeaf /> },
+      { key: 'measurement', label: t('Karbon ölçümü', 'Carbon measurement'), href: '/karbon-olcumu', icon: <IconGauge /> },
+      { key: 'carbon', label: t('Karbon etkisi', 'Carbon impact'), href: '/karbon', icon: <IconLeaf /> },
     ],
   },
   {
-    title: 'Misafir ve raporlar',
+    title: t('Misafir ve raporlar', 'Guests and reports'),
     items: [
-      { key: 'guest-preview', label: 'Misafir önizleme', href: '/misafir-onizleme', icon: <IconEye /> },
-      { key: 'funnel', label: 'Dönüşüm', href: '/funnel', icon: <IconFunnel /> },
-      { key: 'reports', label: 'Raporlar', href: '/raporlar', icon: <IconDoc /> },
+      { key: 'guest-preview', label: t('Misafir önizleme', 'Guest preview'), href: '/misafir-onizleme', icon: <IconEye /> },
+      { key: 'funnel', label: t('Dönüşüm', 'Conversion'), href: '/funnel', icon: <IconFunnel /> },
+      { key: 'reports', label: t('Raporlar', 'Reports'), href: '/raporlar', icon: <IconDoc /> },
     ],
   },
   {
-    title: 'Rezervasyon (Faz 2)',
+    title: t('Rezervasyon (Faz 2)', 'Bookings (Phase 2)'),
     items: [
-      { key: 'reservations', label: 'Rezervasyonlar', href: '/rezervasyonlar', icon: <IconCalendar />, soon: true },
-      { key: 'payments', label: 'Tahsilatlar', href: '/tahsilatlar', icon: <IconCard />, soon: true },
-      { key: 'certificates', label: 'Sertifikalar', href: '/sertifikalar', icon: <IconAward />, soon: true },
+      { key: 'reservations', label: t('Rezervasyonlar', 'Bookings'), href: '/rezervasyonlar', icon: <IconCalendar />, soon: true },
+      { key: 'payments', label: t('Tahsilatlar', 'Payments'), href: '/tahsilatlar', icon: <IconCard />, soon: true },
+      { key: 'certificates', label: t('Sertifikalar', 'Certificates'), href: '/sertifikalar', icon: <IconAward />, soon: true },
     ],
   },
   {
-    title: 'Yönetim',
+    title: t('Yönetim', 'Management'),
     items: [
-      { key: 'profile', label: 'Tesis profili', href: '/tesis-profili', icon: <IconBuilding /> },
-      { key: 'integration', label: 'Entegrasyon', href: '/entegrasyon', icon: <IconCode /> },
-      { key: 'settings', label: 'Ayarlar', href: '/ayarlar', icon: <IconGear /> },
+      { key: 'profile', label: t('Tesis profili', 'Property profile'), href: '/tesis-profili', icon: <IconBuilding /> },
+      { key: 'integration', label: t('Entegrasyon', 'Integration'), href: '/entegrasyon', icon: <IconCode /> },
+      { key: 'settings', label: t('Ayarlar', 'Settings'), href: '/ayarlar', icon: <IconGear /> },
     ],
   },
-];
+  ];
+}
+
+/** Türkçe menü (geriye uyumluluk ve testler için). */
+export const LIVE_NAV: NavGroup[] = liveNav('tr');
 
 function initials(name?: string | null) {
   return (name ?? 'GG')
@@ -75,25 +84,28 @@ export function HotelPanelFrame({
   title?: ReactNode;
   children: ReactNode;
 }) {
+  const locale = useLocale();
+  const t = (tr: string, en: string) => tx(locale, tr, en);
   return (
     <AppFrame
-      groups={LIVE_NAV}
+      groups={liveNav(locale)}
       homeHref="/"
-      hotelName={hotelName ?? 'Otel paneli'}
-      hotelMeta={city ?? 'Otel hesabı'}
+      hotelName={hotelName ?? t('Otel paneli', 'Hotel dashboard')}
+      hotelMeta={city ?? t('Otel hesabı', 'Hotel account')}
       title={title}
       topbar={
         <>
           {isDemo && (
             <>
               <span className={styles.hideXs}>
-                <StatusPill tone="warning">Demo hesabı · veriler temsilidir</StatusPill>
+                <StatusPill tone="warning">{t('Demo hesabı · veriler temsilidir', 'Demo account · illustrative data')}</StatusPill>
               </span>
               <span className={styles.showXs}>
                 <StatusPill tone="warning">Demo</StatusPill>
               </span>
             </>
           )}
+          <LanguageSwitch />
           {/* Dar ekranda menüdeki "Güvenli çıkış" kullanılır (aynı eylem). */}
           <SignOutControl variant="top" />
           <span className={styles.avatar} aria-hidden="true">
@@ -105,7 +117,7 @@ export function HotelPanelFrame({
         <>
           <SignOutControl variant="side" />
           <p className={styles.sideNote}>
-            Ölçüm altyapısı: 3P Metrics
+            {t('Ölçüm altyapısı: 3P Metrics', 'Measurement infrastructure: 3P Metrics')}
           </p>
         </>
       }

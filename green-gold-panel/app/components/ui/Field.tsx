@@ -6,6 +6,7 @@ import type {
 } from 'react';
 import { cx } from './cx';
 import styles from './Field.module.css';
+import { Tx } from '@/lib/i18n/Tx';
 
 /** Field'ın denetime geçirdiği erişilebilirlik öznitelikleri. */
 export interface ControlA11yProps {
@@ -56,7 +57,7 @@ export function Field({
           </span>
         )}
         {!required && optionalLabel && (
-          <span className={styles.optional}>(isteğe bağlı)</span>
+          <span className={styles.optional}><Tx tr="(isteğe bağlı)" en="(optional)" /></span>
         )}
       </label>
       {children({

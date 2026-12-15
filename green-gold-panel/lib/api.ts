@@ -1,7 +1,15 @@
 // Panel -> NestJS API çağrıları. Her zaman server tarafında, Bearer token ile.
 // Tenant izolasyonu + summary mantığı NestJS guard/serviste tek yerde kalır.
 
+import { apiErrorText } from './i18n/api-text';
+import { getLocale } from './i18n/server';
+
 const API_BASE_URL = process.env.API_BASE_URL ?? 'http://localhost:3000';
+
+/** API hata iletisini sayfanın diline çevirir (/en panelinde İngilizce). */
+async function localError(message: string): Promise<string> {
+  return apiErrorText(message, await getLocale());
+}
 
 export interface WidgetEventsSummary {
   period: { from: string; to: string };
@@ -104,11 +112,11 @@ async function apiGet<T>(
     });
     const json = (await res.json()) as Envelope<T>;
     if (!res.ok || !json.success || json.data === null) {
-      return { data: null, error: json.error?.message ?? `HTTP ${res.status}` };
+      return { data: null, error: await localError(json.error?.message ?? `HTTP ${res.status}`) };
     }
     return { data: json.data, error: null };
   } catch {
-    return { data: null, error: 'API sunucusuna ulaşılamadı.' };
+    return { data: null, error: await localError('API sunucusuna ulaşılamadı.') };
   }
 }
 
@@ -186,11 +194,11 @@ export async function updateHotel(
     });
     const json = (await res.json()) as Envelope<HotelInfo>;
     if (!res.ok || !json.success || json.data === null) {
-      return { data: null, error: json.error?.message ?? `HTTP ${res.status}` };
+      return { data: null, error: await localError(json.error?.message ?? `HTTP ${res.status}`) };
     }
     return { data: json.data, error: null };
   } catch {
-    return { data: null, error: 'API sunucusuna ulaşılamadı.' };
+    return { data: null, error: await localError('API sunucusuna ulaşılamadı.') };
   }
 }
 
@@ -599,12 +607,12 @@ async function apiSend<T>(
     if (!res.ok || !json.success || json.data === null) {
       return {
         data: null,
-        error: json.error?.message ?? `HTTP ${res.status}`,
+        error: await localError(json.error?.message ?? `HTTP ${res.status}`),
         code: json.error?.code ?? null,
       };
     }
     return { data: json.data, error: null };
   } catch {
-    return { data: null, error: 'API sunucusuna ulaşılamadı.' };
+    return { data: null, error: await localError('API sunucusuna ulaşılamadı.') };
   }
 }

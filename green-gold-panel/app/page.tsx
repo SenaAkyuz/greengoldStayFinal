@@ -13,6 +13,8 @@ import { normalizeRange } from '@/lib/range';
 import { LIVE_LINKS, overviewNextActions } from '@/lib/panel/overview';
 import { HotelPanelFrame } from './components/panel/HotelPanelFrame';
 import { OverviewView } from './components/panel/OverviewView';
+import { getLocale } from '@/lib/i18n/server';
+import { tx } from '@/lib/i18n/locale';
 
 /**
  * Genel bakış (D aşaması: yeni tasarım). Veri çağrıları önceki sürümle aynı
@@ -24,16 +26,21 @@ import { OverviewView } from './components/panel/OverviewView';
 export async function generateMetadata(): Promise<Metadata> {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
-  if (user) return { title: 'Genel bakış · GreenGold Stay' };
+  const locale = await getLocale();
+  if (user) return { title: tx(locale, 'Genel bakış · GreenGold Stay', 'Overview · GreenGold Stay') };
   return {
-    title: 'GreenGold Stay · Oteller için karbon ayak izi ve gönüllü katkı',
-    description:
+    title: tx(locale, 'GreenGold Stay · Oteller için karbon ayak izi ve gönüllü katkı', 'GreenGold Stay · Carbon footprint and voluntary contributions for hotels'),
+    description: tx(
+      locale,
       'Misafir, rezervasyon adımında konaklamasının karbon ayak izini görür ve isterse gönüllü katkı verir. Değer, otelin onaylı enerji tüketimine (Kapsam 1 ve 2) dayanır.',
+      'At the booking step, guests see the carbon footprint of their stay and can choose to make a voluntary contribution. The value is based on the hotel’s approved energy use (Scope 1 and 2).',
+    ),
+    alternates: { languages: { tr: '/', en: '/en' } },
     openGraph: {
       title: 'GreenGold Stay',
-      description: 'Oteller için karbon ayak izi ve isteğe bağlı gönüllü katkı.',
+      description: tx(locale, 'Oteller için karbon ayak izi ve isteğe bağlı gönüllü katkı.', 'Carbon footprint and optional voluntary contributions for hotels.'),
       type: 'website',
-      locale: 'tr_TR',
+      locale: locale === 'en' ? 'en_GB' : 'tr_TR',
       images: [{ url: '/marketing/og-greengold-stay.jpg', width: 1200, height: 630, alt: 'GreenGold Stay' }],
     },
     twitter: { card: 'summary_large_image', images: ['/marketing/og-greengold-stay.jpg'] },
@@ -49,7 +56,8 @@ export default async function OverviewPage({
   // genel bakış. Oturum sunucuda doğrulanır (getUser).
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
-  if (!user) return <LandingPage />;
+  const locale = await getLocale();
+  if (!user) return <LandingPage locale={locale} />;
 
   const token = await requireAccessToken();
 
@@ -76,18 +84,19 @@ export default async function OverviewPage({
       hotelName={hotel?.hotel_name}
       city={hotel?.city}
       isDemo={hotel?.role === 'demo_viewer'}
-      title="Genel bakış"
+      title={tx(locale, 'Genel bakış', 'Overview')}
     >
       <OverviewView
         range={range}
         rangeHref={(r) => (r === 'month' ? '/' : `/?range=${r}`)}
         links={LIVE_LINKS}
+        locale={locale}
         data={{
           hotel,
           report: reportRes.data,
           contributions: contributionsRes.data,
           integrations: integrationsRes.data,
-          nextActions: overviewNextActions({ hotel, carbon: carbonRes.data, periods: periodsRes.data, links: LIVE_LINKS, now }),
+          nextActions: overviewNextActions({ hotel, carbon: carbonRes.data, periods: periodsRes.data, links: LIVE_LINKS, now, locale }),
           carbonStatus: carbonRes.data,
           periods: periodsRes.data,
           loadError: reportRes.error ?? hotelRes.error,

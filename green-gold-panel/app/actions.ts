@@ -1,6 +1,6 @@
 'use server';
 
-import { redirect } from 'next/navigation';
+import { localizedRedirect } from '@/lib/i18n/server';
 import { createClient } from '@/lib/supabase/server';
 import { cookies } from 'next/headers';
 import { isAuthCookie } from '@/lib/supabase/cookie-policy';
@@ -22,5 +22,5 @@ export async function signOut() {
     }
     revalidatePath('/', 'layout');
   }
-  redirect('/login');
+  await localizedRedirect('/login');
 }
