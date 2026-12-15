@@ -31,7 +31,7 @@ function Switch({ tone = 'light', className = '', search }: SwitchProps & { sear
   const current = pathname + (search ? `?${search}` : '');
   const item = (target: Locale, label: string, full: string) => {
     const active = target === locale;
-    const base = 'inline-flex min-w-[2.25rem] items-center justify-center rounded-full px-2.5 py-1 text-xs font-semibold tracking-[0.06em] no-underline transition-colors';
+    const base = 'inline-flex min-w-[2.25rem] max-[479px]:min-w-[1.9rem] items-center justify-center rounded-full px-2.5 max-[479px]:px-2 py-1 text-xs font-semibold tracking-[0.06em] no-underline transition-colors';
     const on = tone === 'dark' ? 'bg-white text-[var(--ds-palette-pine-900,#0b393a)]' : 'bg-[var(--ds-palette-pine-700,#0f5b52)] text-white';
     const off = tone === 'dark' ? 'text-white/80 hover:text-white' : 'text-[var(--ds-color-text-muted,#5b6b66)] hover:text-[var(--ds-color-heading,#0b393a)]';
     return (

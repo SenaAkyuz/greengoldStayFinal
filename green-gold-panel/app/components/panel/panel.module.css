@@ -52,7 +52,9 @@ a.month:focus-visible { outline: 3px solid var(--ds-color-focus); outline-offset
 }
 
 .avatar { display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; border-radius: 50%; background: var(--ds-color-surface-muted); border: var(--ds-border-width) solid var(--ds-color-border-strong); color: var(--ds-color-heading); font-size: var(--ds-text-xs); font-weight: 700; }
-@media (max-width: 479px) { .hideXs { display: none; } }
+@media (max-width: 479px) { .hideXs { display: none; } .avatar { display: none; } }
+/* Dar ekranda kısa demo etiketi (üst şerit). */
+.demoTag { display: inline-flex; align-items: center; padding: 2px 7px; border-radius: 999px; background: #fbf0cf; color: #6b5200; font-size: 11px; font-weight: 600; line-height: 1.4; white-space: nowrap; }
 .showXs { display: none; }
 @media (max-width: 479px) { .showXs { display: inline-flex; } }
 

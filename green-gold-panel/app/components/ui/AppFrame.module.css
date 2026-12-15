@@ -90,5 +90,13 @@
 }
 @media (max-width: 479px) {
   .content { padding: var(--ds-space-5) var(--ds-space-4) var(--ds-space-10); }
+  /* Dar ekran üst şeridi: marka adı daralmaz, sağdaki öğeler sıkışır. */
+  .topbar { gap: var(--ds-space-2); padding: 0 var(--ds-space-3); }
+  .topLeft { gap: var(--ds-space-2); flex-shrink: 0; }
+  .topRight { gap: 6px; }
+  .menuButton { width: 40px; height: 40px; }
+  .mobileBrand { flex-shrink: 0; gap: 6px; padding: 0; }
+  .mobileBrand img { width: 28px; height: 28px; }
+  .mobileBrand .brandName { font-size: 1rem; }
   .topRight .hideXs { display: none; }
 }
