@@ -66,7 +66,6 @@ export const PARTNERS: readonly {
 }[] = [
   { name: '3P Metrics', src: '/partners/partner-3pmetrics.svg', width: 300, height: 72, displayHeight: 34, role: 'Ölçüm altyapısı', roleEn: 'Measurement infrastructure', permission: 'confirmed' },
   { name: 'Gaia Climate', src: '/partners/partner-gaia-climate.avif', width: 208, height: 100, displayHeight: 50, role: null, roleEn: null, permission: 'confirmed' },
-  { name: 'Denge Sende', src: '/partners/partner-denge-sende.png', width: 360, height: 90, displayHeight: 44, role: null, roleEn: null, permission: 'confirmed' },
 ];
 
 /** Yalnız izni doğrulanmış logolar (yayınlanabilir). */
