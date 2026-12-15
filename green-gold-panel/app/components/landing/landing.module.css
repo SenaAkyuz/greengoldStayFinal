@@ -190,6 +190,23 @@
   .headerInner { min-height: 64px; padding: 0 16px; gap: 12px; }
   .brandName { font-size: 1.1rem; }
   .linkQuiet { display: none; }
+  /* Mobil üst şerit: marka adı daralmaz; dil seçici ve demo düğmesi küçülür. */
+  .brand { flex-shrink: 0; gap: 8px; }
+  .headerInner .brandLogo { width: 32px; height: 32px; }
+  .headerActions { gap: 8px; min-width: 0; }
+  .headerActions .btnPrimary { min-height: 38px; padding: 0 12px; font-size: 0.8125rem; }
+}
+/* Dar ekranda demo düğmesi kısa etiketle gösterilir. */
+.labelShort { display: none; }
+@media (max-width: 480px) {
+  .headerActions .labelFull { display: none; }
+  .headerActions .labelShort { display: inline; }
+}
+@media (max-width: 400px) {
+  .headerInner { padding: 0 12px; gap: 8px; }
+  .brandName { font-size: 1rem; }
+  .headerInner .brandLogo { width: 28px; height: 28px; }
+  .headerActions .btnPrimary { padding: 0 10px; }
   .heroInner, .sectionInner, .sampleInner, .ctaInner, .footerInner { padding-left: 18px; padding-right: 18px; }
   .heroInner { padding-top: 44px; }
   .heroLead { font-size: 1rem; }

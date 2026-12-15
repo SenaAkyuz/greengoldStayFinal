@@ -101,7 +101,7 @@ export function HotelPanelFrame({
                 <StatusPill tone="warning">{t('Demo hesabı · veriler temsilidir', 'Demo account · illustrative data')}</StatusPill>
               </span>
               <span className={styles.showXs}>
-                <StatusPill tone="warning">Demo</StatusPill>
+                <span className={styles.demoTag}>Demo</span>
               </span>
             </>
           )}

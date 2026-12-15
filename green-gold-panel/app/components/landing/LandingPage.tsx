@@ -39,7 +39,10 @@ export function LandingPage({ locale = 'tr' }: { locale?: Locale }) {
           <div className={styles.headerActions}>
             <LanguageSwitch tone="light" />
             <Link href="/login" className={styles.linkQuiet}>{t('Otel girişi', 'Hotel sign-in')}</Link>
-            <Link href="/demo" className={styles.btnPrimary}>{t('Demoyu incele', 'Explore the demo')}</Link>
+            <Link href="/demo" className={styles.btnPrimary} aria-label={t('Demoyu incele', 'Explore the demo')}>
+              <span className={styles.labelFull}>{t('Demoyu incele', 'Explore the demo')}</span>
+              <span className={styles.labelShort} aria-hidden="true">Demo</span>
+            </Link>
           </div>
         </div>
       </header>

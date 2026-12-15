@@ -31,23 +31,24 @@ export default async function DemoPage() {
     <main className="flex-1 bg-[var(--ds-color-bg-soft)]">
       {/* Üst bar (public — panel shell'i değil) */}
       <header className="border-b border-[var(--ds-color-border)] bg-white/80 backdrop-blur">
-        <div className="mx-auto flex max-w-5xl items-center justify-between px-5 py-4 sm:px-8">
-          <Link href="/" className="flex items-center gap-2.5 rounded-lg no-underline focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ds-color-data-1)]/40" aria-label={t('GreenGold Stay ana sayfa', 'GreenGold Stay home')}>
-            <Image src={BRAND_LOGO.src} alt="" width={40} height={40} className="rounded-full" priority />
+        <div className="mx-auto flex max-w-5xl items-center justify-between gap-3 px-4 py-4 sm:px-8">
+          <Link href="/" className="flex shrink-0 items-center gap-2 sm:gap-2.5 rounded-lg no-underline focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ds-color-data-1)]/40" aria-label={t('GreenGold Stay ana sayfa', 'GreenGold Stay home')}>
+            <Image src={BRAND_LOGO.src} alt="" width={40} height={40} className="h-8 w-8 rounded-full sm:h-10 sm:w-10" priority />
             <div className="leading-tight">
-              <div className="text-lg font-bold tracking-[-0.055em] text-[var(--ds-color-heading)]">
+              <div className="whitespace-nowrap text-base font-bold sm:text-lg tracking-[-0.055em] text-[var(--ds-color-heading)]">
                 GreenGold<span className="font-normal"> Stay</span>
               </div>
-              <div className="text-xs text-neutral-500">{t('Misafir ekranı demosu', 'Guest screen demo')}</div>
+              <div className="whitespace-nowrap text-xs text-neutral-500">{t('Misafir ekranı demosu', 'Guest screen demo')}</div>
             </div>
           </Link>
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2 sm:gap-3">
           <LanguageSwitch />
           <Link
             href="/login"
-            className="inline-flex min-h-[44px] items-center rounded-full bg-[var(--ds-palette-pine-700)] px-4 text-sm font-semibold text-white transition hover:bg-[var(--ds-color-heading)] focus:outline-none focus:ring-2 focus:ring-[var(--ds-color-data-1)]/40"
+            className="inline-flex min-h-[40px] items-center whitespace-nowrap rounded-full bg-[var(--ds-palette-pine-700)] px-3 text-[13px] font-semibold sm:min-h-[44px] sm:px-4 sm:text-sm text-white transition hover:bg-[var(--ds-color-heading)] focus:outline-none focus:ring-2 focus:ring-[var(--ds-color-data-1)]/40"
           >
-            {t('Paneli görüntüle', 'View the dashboard')}
+            <span className="hidden sm:inline">{t('Paneli görüntüle', 'View the dashboard')}</span>
+            <span className="sm:hidden">{t('Giriş', 'Sign in')}</span>
           </Link>
           </div>
         </div>
