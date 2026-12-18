@@ -9,13 +9,17 @@ expected_tables(name) AS (VALUES
   ('carbon_measurements'), ('carbon_provider_deliveries'),
   ('reservation_carbon_estimates'), ('carbon_provider_entries'),
   -- 0019
-  ('carbon_facility_profiles'), ('carbon_periods'), ('carbon_activity_records')
+  ('carbon_facility_profiles'), ('carbon_periods'), ('carbon_activity_records'),
+  -- 0022
+  ('hotelrunner_store_activations')
 ),
 expected_functions(name) AS (VALUES
   ('current_hotel_id'), ('ingest_reservation_event'),
   ('carbon_provider_secret_set'), ('carbon_provider_secret_get'),
   ('carbon_provider_secret_exists'), ('carbon_provider_secret_delete'),
-  ('activate_carbon_measurement')  -- 0019
+  ('activate_carbon_measurement'),  -- 0019
+  ('integration_secret_set'), ('integration_secret_get'),  -- 0017
+  ('hotelrunner_store_activate')  -- 0022
 ),
 checks AS (
   -- 1) Tablolar var mı?
@@ -101,5 +105,33 @@ checks AS (
   WHERE n.nspname = 'public'
     AND p.proname IN ('carbon_provider_secret_get', 'carbon_provider_secret_set',
                       'activate_carbon_measurement', 'ingest_reservation_event')
+
+  UNION ALL
+  -- 10) 0022: rezervasyon konaklama sütunları
+  SELECT 'reservations.' || col,
+         EXISTS (SELECT 1 FROM information_schema.columns
+                 WHERE table_schema = 'public' AND table_name = 'reservations'
+                   AND column_name = col),
+         NULL
+  FROM (VALUES ('room_count'), ('room_nights')) v(col)
+
+  UNION ALL
+  -- 11) 0023: herkese açık anahtar (anon) ve giriş yapmış kullanıcı (authenticated)
+  --     public şemasındaki hiçbir tabloya erişemez
+  SELECT 'yetki: anon/authenticated tablo yetkisi yok',
+         count(*) = 0,
+         string_agg(DISTINCT table_name || ':' || grantee, ', ')
+  FROM information_schema.role_table_grants
+  WHERE table_schema = 'public' AND grantee IN ('anon', 'authenticated')
+
+  UNION ALL
+  -- 12) 0023: anon/authenticated hiçbir public fonksiyonunu çağıramaz
+  SELECT 'yetki: anon/authenticated fonksiyon çağıramaz',
+         count(*) = 0,
+         string_agg(p.proname, ', ')
+  FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+  WHERE n.nspname = 'public' AND p.prokind = 'f'
+    AND (has_function_privilege('anon', p.oid, 'EXECUTE')
+         OR has_function_privilege('authenticated', p.oid, 'EXECUTE'))
 )
 SELECT kontrol, ok, ayrinti FROM checks ORDER BY ok, kontrol;

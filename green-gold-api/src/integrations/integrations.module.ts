@@ -6,6 +6,8 @@ import { IntegrationsReadService } from './integrations-read.service';
 import { ProviderRegistryService } from './provider-registry';
 import { HotelRunnerPollController } from './hotelrunner/hotelrunner-poll.controller';
 import { HotelRunnerPollService } from './hotelrunner/hotelrunner-poll.service';
+import { HotelRunnerStoreController } from './hotelrunner/hotelrunner-store.controller';
+import { HotelRunnerStoreService } from './hotelrunner/hotelrunner-store.service';
 
 // AuthGuard + DemoReadOnlyGuard GLOBAL (AppModule). WebhookIngestionController
 // @Public — auth muafiyeti orada tanımlı. DashboardIntegrationsController
@@ -15,12 +17,14 @@ import { HotelRunnerPollService } from './hotelrunner/hotelrunner-poll.service';
     WebhookIngestionController,
     DashboardIntegrationsController,
     HotelRunnerPollController,
+    HotelRunnerStoreController,
   ],
   providers: [
     WebhookIngestionService,
     IntegrationsReadService,
     ProviderRegistryService,
     HotelRunnerPollService,
+    HotelRunnerStoreService,
   ],
 })
 export class IntegrationsModule {}

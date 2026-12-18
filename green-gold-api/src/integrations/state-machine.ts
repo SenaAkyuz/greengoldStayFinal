@@ -45,6 +45,15 @@ export interface ContributionSnapshot {
 export interface ReservationPatch {
   booking_status: ReservationStatus;
   provider_updated_at: string;
+  /**
+   * Konaklama bilgisi (migration 0022). Yalnız sağlayıcının gönderdiği alanlar
+   * yamaya girer; gönderilmeyen alan DB'de mevcut değeri korur (COALESCE).
+   */
+  arrival_date?: string;
+  departure_date?: string;
+  nights?: number;
+  room_count?: number;
+  room_nights?: number;
 }
 
 export interface ContributionPatch {
@@ -106,6 +115,7 @@ function reservationPatchFrom(
   return {
     booking_status: event.reservation_status,
     provider_updated_at: event.occurred_at,
+    ...(event.stay ?? {}),
   };
 }
 

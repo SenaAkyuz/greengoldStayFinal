@@ -25,6 +25,8 @@ describe('mapHotelRunnerReservation', () => {
         payment_status: 'pending',
       },
       occurred_at: '2026-02-23T13:32:20.000Z',
+      // Fixture'da tek oda satırı var; tarih/gece yok (bkz. hotelrunner-stay.spec).
+      stay: { room_count: 1 },
     });
   });
 

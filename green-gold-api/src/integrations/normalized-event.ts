@@ -43,6 +43,27 @@ export interface NormalizedGreenGoldLineItem {
   payment_status: PaymentStatus;
 }
 
+/**
+ * Konaklama bilgisi (isteğe bağlı, PII içermez). Rezervasyon başına karbon
+ * ayak izini raporlamak için kullanılır: kg CO₂e = room_nights × otelin oda-gece
+ * katsayısı. Sağlayıcı vermezse alan hiç gönderilmez; tek tek alanlar da
+ * eksik olabilir. Adapter geçersiz değeri BURAYA KOYMAZ (rezervasyonu
+ * konaklama bilgisi yüzünden reddetmeyiz) — ama gönderilen her alan burada
+ * sıkı doğrulanır.
+ */
+export interface NormalizedStay {
+  /** YYYY-MM-DD (otelin yerel tarihi). */
+  arrival_date?: string;
+  /** YYYY-MM-DD; arrival_date'ten sonra olmalı. */
+  departure_date?: string;
+  /** Rezervasyonun gece sayısı (1..365). */
+  nights?: number;
+  /** Oda sayısı (1..500). */
+  room_count?: number;
+  /** Toplam oda-gece (odaların gece sayılarının toplamı). */
+  room_nights?: number;
+}
+
 export interface NormalizedReservationEvent {
   schema_version: 1;
   provider: string;
@@ -54,6 +75,7 @@ export interface NormalizedReservationEvent {
   greengold: NormalizedGreenGoldLineItem;
   /** ISO 8601 timestamp — sağlayıcıda event'in GERÇEKTEN oluştuğu an. */
   occurred_at: string;
+  stay?: NormalizedStay;
 }
 
 /** Delivery log'a yazılabilecek makine-okunur, güvenli (secret/PII içermeyen) hata kodu. */
@@ -80,7 +102,21 @@ const TOP_LEVEL_FIELDS = new Set([
   'reservation_status',
   'greengold',
   'occurred_at',
+  'stay',
 ]);
+
+const STAY_FIELDS = new Set([
+  'arrival_date',
+  'departure_date',
+  'nights',
+  'room_count',
+  'room_nights',
+]);
+
+export const MAX_STAY_NIGHTS = 365;
+export const MAX_STAY_ROOMS = 500;
+const MAX_ROOM_NIGHTS = MAX_STAY_NIGHTS * MAX_STAY_ROOMS;
+const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
 const GREENGOLD_FIELDS = new Set([
   'selected',
@@ -110,6 +146,81 @@ function requireNonEmptyString(
     fail('invalid_payload', `${field} çok uzun (maks ${maxLen}).`);
   }
   return s;
+}
+
+function isCalendarDate(value: string): boolean {
+  if (!DATE_RE.test(value)) return false;
+  const d = new Date(`${value}T00:00:00Z`);
+  return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === value;
+}
+
+function requireIntInRange(
+  value: unknown,
+  field: string,
+  min: number,
+  max: number,
+): number {
+  if (
+    typeof value !== 'number' ||
+    !Number.isInteger(value) ||
+    value < min ||
+    value > max
+  ) {
+    fail('invalid_payload', `${field} ${min}..${max} arası tam sayı olmalı.`);
+  }
+  return value;
+}
+
+/** `stay` nesnesini doğrular; boşsa undefined döner. */
+export function validateStay(raw: unknown): NormalizedStay | undefined {
+  if (raw === undefined) return undefined;
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+    fail('invalid_payload', 'stay bir nesne olmalı.');
+  }
+  const s = raw as Record<string, unknown>;
+  for (const key of Object.keys(s)) {
+    if (!STAY_FIELDS.has(key)) {
+      fail('invalid_payload', `Bilinmeyen stay alanı: ${key}`);
+    }
+  }
+  const out: NormalizedStay = {};
+  for (const key of ['arrival_date', 'departure_date'] as const) {
+    if (s[key] === undefined) continue;
+    if (typeof s[key] !== 'string' || !isCalendarDate(s[key])) {
+      fail('invalid_payload', `stay.${key} YYYY-AA-GG biçiminde olmalı.`);
+    }
+    out[key] = s[key];
+  }
+  if (
+    out.arrival_date &&
+    out.departure_date &&
+    out.departure_date <= out.arrival_date
+  ) {
+    fail(
+      'invalid_payload',
+      'stay.departure_date, arrival_date tarihinden sonra olmalı.',
+    );
+  }
+  if (s.nights !== undefined) {
+    out.nights = requireIntInRange(s.nights, 'stay.nights', 1, MAX_STAY_NIGHTS);
+  }
+  if (s.room_count !== undefined) {
+    out.room_count = requireIntInRange(
+      s.room_count,
+      'stay.room_count',
+      1,
+      MAX_STAY_ROOMS,
+    );
+  }
+  if (s.room_nights !== undefined) {
+    out.room_nights = requireIntInRange(
+      s.room_nights,
+      'stay.room_nights',
+      1,
+      MAX_ROOM_NIGHTS,
+    );
+  }
+  return Object.keys(out).length > 0 ? out : undefined;
 }
 
 /**
@@ -238,6 +349,8 @@ export function validateNormalizedReservationEvent(
   }
   const paymentStatus = gg.payment_status as PaymentStatus;
 
+  const stay = validateStay(r.stay);
+
   return {
     schema_version: NORMALIZED_EVENT_SCHEMA_VERSION,
     provider,
@@ -253,5 +366,6 @@ export function validateNormalizedReservationEvent(
       payment_status: paymentStatus,
     },
     occurred_at: new Date(occurredAtMs).toISOString(),
+    ...(stay ? { stay } : {}),
   };
 }

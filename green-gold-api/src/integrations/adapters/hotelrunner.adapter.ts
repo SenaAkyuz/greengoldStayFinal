@@ -1,8 +1,11 @@
 import { timingSafeEqual } from 'crypto';
 import {
+  MAX_STAY_NIGHTS,
+  MAX_STAY_ROOMS,
   NormalizedEventValidationError,
   validateNormalizedReservationEvent,
   type NormalizedReservationEvent,
+  type NormalizedStay,
   type ReservationStatus,
 } from '../normalized-event';
 import type {
@@ -43,6 +46,8 @@ export interface HotelRunnerExtra {
 
 export interface HotelRunnerRoom {
   extras?: unknown;
+  state?: unknown;
+  nights?: unknown;
 }
 
 export interface HotelRunnerReservation {
@@ -52,6 +57,9 @@ export interface HotelRunnerReservation {
   updated_at?: unknown;
   completed_at?: unknown;
   rooms?: unknown;
+  checkin_date?: unknown;
+  checkout_date?: unknown;
+  total_rooms?: unknown;
 }
 
 const ACTIVE_STATES = new Set(['reserved', 'confirmed']);
@@ -75,6 +83,102 @@ function constantTimeEqual(a: string, b: string): boolean {
   const bb = Buffer.from(b, 'utf8');
   if (ab.length !== bb.length) return false;
   return timingSafeEqual(ab, bb);
+}
+
+const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+const DAY_MS = 86_400_000;
+
+function calendarDate(value: unknown): string | null {
+  const s = nonEmptyString(value);
+  if (!s || !DATE_RE.test(s)) return null;
+  const d = new Date(`${s}T00:00:00Z`);
+  return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === s
+    ? s
+    : null;
+}
+
+function intInRange(value: unknown, min: number, max: number): number | null {
+  const n = typeof value === 'string' ? Number(value) : value;
+  return typeof n === 'number' && Number.isInteger(n) && n >= min && n <= max
+    ? n
+    : null;
+}
+
+/**
+ * Rezervasyonun konaklama bilgisi (giriş/çıkış, gece, oda, oda-gece).
+ * Kişisel veri İÇERMEZ. Geçersiz ya da eksik alan atlanır: konaklama bilgisi
+ * yüzünden rezervasyon/katkı kaydı REDDEDİLMEZ.
+ *
+ * - nights: giriş ve çıkış tarihi farkı; tarih yoksa odaların en uzun gecesi.
+ * - room_count: `total_rooms`; yoksa oda satırı sayısı.
+ * - room_nights: iptal edilmemiş oda satırlarının `nights` toplamı (rezervasyon
+ *   tümüyle iptalse tüm satırlar — iptal kaydında da konaklama bağlamı kalsın).
+ *   Bir satırın gece sayısı yoksa rezervasyonun gece sayısı kullanılır.
+ */
+export function hotelRunnerStay(
+  raw: HotelRunnerReservation,
+): NormalizedStay | undefined {
+  const stay: NormalizedStay = {};
+  const arrival = calendarDate(raw.checkin_date);
+  const departure = calendarDate(raw.checkout_date);
+  if (arrival && departure && departure > arrival) {
+    stay.arrival_date = arrival;
+    stay.departure_date = departure;
+  } else if (arrival && !departure) {
+    stay.arrival_date = arrival;
+  }
+
+  const rooms = Array.isArray(raw.rooms)
+    ? (raw.rooms as HotelRunnerRoom[])
+    : [];
+  const roomNights = rooms.map((r) =>
+    intInRange(r?.nights, 1, MAX_STAY_NIGHTS),
+  );
+
+  let nights: number | null = null;
+  if (stay.arrival_date && stay.departure_date) {
+    const diff =
+      (Date.parse(stay.departure_date) - Date.parse(stay.arrival_date)) /
+      DAY_MS;
+    nights = intInRange(diff, 1, MAX_STAY_NIGHTS);
+  }
+  if (nights === null) {
+    const known = roomNights.filter((n): n is number => n !== null);
+    nights = known.length > 0 ? Math.max(...known) : null;
+  }
+  if (nights !== null) stay.nights = nights;
+
+  const roomCount =
+    intInRange(raw.total_rooms, 1, MAX_STAY_ROOMS) ??
+    (rooms.length > 0 && rooms.length <= MAX_STAY_ROOMS ? rooms.length : null);
+  if (roomCount !== null) stay.room_count = roomCount;
+
+  const isCancelled = (v: unknown) => {
+    const s = nonEmptyString(v)?.toLowerCase();
+    return s !== undefined && CANCELLED_STATES.has(s);
+  };
+  const live = rooms
+    .map((r, i) => ({ r, n: roomNights[i] }))
+    .filter(({ r }) => !isCancelled(r?.state));
+  const counted =
+    live.length > 0 ? live : rooms.map((r, i) => ({ r, n: roomNights[i] }));
+  let total = 0;
+  let complete = counted.length > 0;
+  for (const { n } of counted) {
+    const v = n ?? nights;
+    if (v === null) {
+      complete = false;
+      break;
+    }
+    total += v;
+  }
+  if (complete && total >= 1) {
+    stay.room_nights = total;
+  } else if (rooms.length === 0 && roomCount !== null && nights !== null) {
+    stay.room_nights = roomCount * nights;
+  }
+
+  return Object.keys(stay).length > 0 ? stay : undefined;
 }
 
 function mapStatus(state: string): ReservationStatus {
@@ -142,6 +246,7 @@ export function mapHotelRunnerReservation(
   // varsayımı TRY/EUR/USD/GBP için doğrudur.
   const amountMinor = found ? Math.round(total * 100) : 0;
   const cancelled = reservationStatus === 'cancelled';
+  const stay = hotelRunnerStay(raw);
 
   return validateNormalizedReservationEvent({
     schema_version: 1,
@@ -160,6 +265,7 @@ export function mapHotelRunnerReservation(
       payment_status: cancelled ? 'voided' : 'pending',
     },
     occurred_at: occurredAt,
+    ...(stay ? { stay } : {}),
   });
 }
 

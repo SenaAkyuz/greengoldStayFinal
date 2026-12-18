@@ -220,6 +220,12 @@ export interface ReservationSummary {
   booking_status: string;
   arrival_date: string | null;
   departure_date: string | null;
+  /** Eski API sürümü bu alanları döndürmeyebilir (undefined). */
+  nights?: number | null;
+  room_count?: number | null;
+  room_nights?: number | null;
+  /** room_nights × otelin güncel oda-gece katsayısı (kg CO₂e). */
+  co2e_kg?: number | null;
   provider_updated_at: string | null;
   updated_at: string;
   contribution: ReservationContributionSummary | null;
@@ -277,6 +283,26 @@ export function getContributionsSummary(token: string, range?: string) {
 
 export function getIntegrationHealth(token: string) {
   return apiGet<IntegrationHealthSummary>('/dashboard/integration-health', token);
+}
+
+export interface HotelRunnerStoreActivation {
+  code: string;
+  environment: string;
+  status: 'issued' | 'activated';
+  expires_at: string | null;
+  hr_id: string | null;
+  activated_at: string | null;
+  last_checked_at: string | null;
+}
+
+export interface HotelRunnerStoreStatus {
+  available: boolean;
+  activations: HotelRunnerStoreActivation[];
+}
+
+/** Otelin HotelRunner Store aktivasyon kodu (varsa). Token/secret dönmez. */
+export function getHotelRunnerStore(token: string) {
+  return apiGet<HotelRunnerStoreStatus>('/dashboard/hotelrunner-store', token);
 }
 
 export function getApiBaseUrl() {
