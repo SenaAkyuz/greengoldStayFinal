@@ -44,6 +44,7 @@ Yani `ingest_reservation_event`'in asıl güvenceleri birim testlerle
 
 | Dosya | İçerik |
 |---|---|
+| `lockdown-0023.acceptance.sql` | 0023: anon/authenticated'ın tablo/fonksiyon yetkisi yok (V1–V2), service_role sağlam (V3), gerçek SELECT/TRUNCATE/INSERT/RPC denemeleri reddedilir (V4–V5), sonradan oluşturulan tablo da kapalı ve RLS event trigger'ı süper kullanıcı olmayan rolde çalışır (V6), RLS her tabloda açık (V7). |
 | `bootstrap-acceptance.sql` | **Yalnızca test için** `auth` şeması/`auth.uid()`/`auth.users` ve `anon`/`authenticated`/`service_role` rol stub'ları. Production migration'ları bu test uğruna DEĞİŞTİRİLMEDİ. |
 | `ingest-reservation-event.acceptance.sql` | T1–T13 otomatik testler (`ASSERT`'li) |
 | `concurrency-manual.md` | T14–T15: iki oturum gerektiren eşzamanlılık testleri |
@@ -113,6 +114,7 @@ psql "$ACCEPTANCE_URL" -v ON_ERROR_STOP=1 -f test/staging/vault-stub-acceptance.
 # 5) Production migration'larını SIRAYLA uygula (0001..), her biri ON_ERROR_STOP=1.
 #    `CREATE EXTENSION ... supabase_vault` satırı atlanır (4b'deki taklit kullanılır).
 for f in supabase/migrations/00*.sql; do
+  case "$f" in *0023*) continue;; esac   # 0023 aşağıda, Supabase varsayılanı taklit edildikten sonra
   echo "--- $f"
   sed -E 's/^\s*CREATE EXTENSION IF NOT EXISTS supabase_vault.*$/-- (test: vault taklidi)/' "$f" \
     | psql "$ACCEPTANCE_URL" -v ON_ERROR_STOP=1 || { echo "MIGRATION FAILED: $f"; exit 1; }
@@ -123,6 +125,15 @@ psql "$ACCEPTANCE_URL" -v ON_ERROR_STOP=1 \
   -f test/staging/ingest-reservation-event.acceptance.sql
 psql "$ACCEPTANCE_URL" -v ON_ERROR_STOP=1 \
   -f test/staging/hotelrunner-0022.acceptance.sql
+
+# 6b) 0023 (anon/authenticated kilidi): önce Supabase'in varsayılan TAM
+#     yetkilerini taklit et, sonra 0023'ü uygula, sonra V1..V7.
+psql "$ACCEPTANCE_URL" -v ON_ERROR_STOP=1 -v phase=setup \
+  -f test/staging/lockdown-0023.acceptance.sql
+psql "$ACCEPTANCE_URL" -v ON_ERROR_STOP=1 \
+  -f supabase/migrations/0023_lock_down_data_api_roles.sql
+psql "$ACCEPTANCE_URL" -v ON_ERROR_STOP=1 -v phase=verify \
+  -f test/staging/lockdown-0023.acceptance.sql
 
 # 7) T14/T15: iki ayrı psql oturumu — concurrency-manual.md
 #    Otomatikleştirilemiyorsa "geçti" DENMEZ, "bekliyor" olarak raporlanır.
