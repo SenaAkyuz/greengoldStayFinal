@@ -21,7 +21,98 @@ SUPABASE_SERVICE_ROLE_KEY=...
 > panel callback'i eklenmeli: `<PANEL_URL>/auth/callback` (davet linki buraya
 > döner). Aksi halde davet/set-password linki çalışmaz.
 
-## "5 dakikada kurulum" — 4 adım
+## Panelden otel yönetimi (önerilen) — `/yonetim/oteller`
+
+Green Gold ekibi otel eklemek, aktive etmek/askıya almak ve HotelRunner Store
+kodu vermek için **artık script çalıştırmak zorunda değil**: panelde yalnız
+**platform yöneticilerinin** gördüğü **Oteller** bölümü (`/yonetim/oteller`,
+İngilizce `/en/yonetim/oteller`) aynı işlemleri yapar. Bölüm aşağıdaki
+script'lerle **aynı çekirdek kuralları** kullanır (`src/platform-admin/core/*`):
+otel `pending` doğar, en az bir geçerli izinli alan adı olmadan aktivasyon
+reddedilir, otel + ortam başına tek geçerli HotelRunner kodu.
+
+Farklar:
+
+- Yöneticiye **davet e-postası Supabase üzerinden gönderilir**
+  (`auth.admin.inviteUserByEmail`); davet bağlantısı ekranda/logda görünmez.
+  Panelden yalnız `otel_yoneticisi` davet edilir; demo hesabı (`--role
+  demo_viewer --password`) gibi istisnalar CLI'da kalır.
+- Her işlem `platform_audit_log`'a yazılır (kim = auth kullanıcı id, ne, ne
+  zaman, hangi otel, sonuç). E-posta, ad, kod, token **yazılmaz**. Kayıt
+  yazılamazsa işlem **yapılmaz** (503). Yetkisiz erişim denemeleri de
+  (`access.denied`) kaydedilir.
+- Hız sınırı: IP başına 60/dk + kullanıcı başına 120/dk, yazmada 20/dk.
+
+### Ön koşullar (bir kez)
+
+1. **Migration 0024** (`supabase/migrations/0024_platform_admins_and_audit.sql`)
+   uygulanmış olmalı. Ardından `supabase/checks/schema_health.sql` tümü `t`.
+2. **API ortamında `PANEL_URL`** = panelin herkese açık adresi (https). Üretimde
+   tanımlı değilse otel oluşturma 503 `panel_url_missing` ile **reddedilir**
+   (davet localhost'a dönmesin).
+3. Supabase → Authentication → URL Configuration → **Redirect URLs**'de
+   `<PANEL_URL>/auth/callback` olmalı (create-hotel ile aynı).
+4. Supabase → Authentication → **Emails → "Invite user"** şablonu değişmeli.
+   19 Aralık itibarıyla canlıda varsayılan şablon duruyor
+   (`{{ .ConfirmationURL }}`): bu bağlantı token'ları adresin `#` kısmında
+   döndürür, panelin `/auth/callback`'i (sunucu) onları göremez ve davet
+   "geçersiz/süresi dolmuş" hatasına düşer. Şablondaki bağlantıyı şöyle yapın
+   (Site URL = panel adresi):
+   `{{ .SiteURL }}/auth/callback?token_hash={{ .TokenHash }}&type=invite&next=/set-password`
+   Bu bağlantı doğrudan panele gelir; callback `verifyOtp` ile oturumu açıp
+   `/set-password`'e geçer. Redirect URLs izin listesine ek kayıt gerekmez.
+   Şablon metnini de Türkçeleştirin (şu an İngilizce "You've been invited").
+5. **E-posta gönderimi:** Supabase'in yerleşik e-posta servisi saatte çok az
+   e-postaya izin verir ve üretim için önerilmez → Authentication → **SMTP
+   Settings**'te kendi SMTP sağlayıcınızı tanımlayın. Sınır aşılırsa panel
+   "Davet e-postası gönderilemedi" der ve oteli **geri alır** (yarım kayıt yok).
+
+### İlk platform yöneticisini atamak
+
+Platform yöneticisi bir Supabase Auth kullanıcısıdır; **hiçbir otele bağlı
+olması gerekmez** (önerilen: ayrı, yalnız bu iş için kullanılan hesap). Önce
+kullanıcıyı Supabase Dashboard → Authentication → **Invite user** ile davet
+edin (şifresini kendisi belirler), sonra:
+
+```bash
+npm run grant-platform-admin -- --email ad@greengold.com --note "operasyon" --dry-run
+npm run grant-platform-admin -- --email ad@greengold.com --note "operasyon"
+# yetkiyi kaldırmak:
+npm run grant-platform-admin -- --email ad@greengold.com --revoke
+```
+
+Script kullanıcı/şifre oluşturmaz; yalnız `platform_admins`'e satır ekler/siler
+ve `platform_audit_log`'a `operator_cli` olarak yazar (hedef kullanıcının
+id'si; e-posta yazılmaz). Denetim satırı yazılamazsa değişiklik yapılmaz.
+
+Script çalıştırmak istemezseniz Supabase **SQL Editor**'da tek satır (e-postayı
+değiştirin; `note`'a kişisel veri yazmayın):
+
+```sql
+INSERT INTO public.platform_admins (auth_user_id, note)
+SELECT id, 'ilk yönetici' FROM auth.users WHERE lower(email) = lower('ad@greengold.com')
+ON CONFLICT (auth_user_id) DO NOTHING;
+```
+
+(Bu yol denetim kaydına satır yazmaz; ilk yönetici için kabul edilebilir,
+sonrakiler için script'i kullanın.) Yetkiyi kaldırmak:
+`DELETE FROM public.platform_admins WHERE auth_user_id = '<uuid>';`
+
+Yönetici giriş yapınca otel profili yoksa panel doğrudan `/yonetim/oteller`'e
+gider. Yetki her istekte veritabanından okunur; kaldırıldığı an geçerlidir.
+
+> Neden `users.role = 'platform_admin'` değil de ayrı tablo: `users` bir otel
+> (tenant) tablosudur (`hotel_id NOT NULL`, AuthGuard'ın tenant kaynağı).
+> Platform yetkisini oraya koymak ya sahte otel bağı ya da nullable
+> `hotel_id` gerektirirdi; ayrıca `users`'a yazan her yol (otel oluşturma,
+> demo kullanıcısını yeniden bağlama…) bir hatayla kişiyi tüm platformun
+> yöneticisi yapabilirdi. Ayrı tabloya yalnız bu script / SQL Editor yazar;
+> anon/authenticated'ın yetkisi yok, RLS açık (bkz. migration 0024 başlığı).
+
+## "5 dakikada kurulum" (CLI) — 4 adım
+
+> Aynı işlemler panelde: yukarıdaki "Panelden otel yönetimi". CLI; demo
+> hesabı, toplu işlemler ve panele erişilemeyen durumlar için kalır.
 
 ### 1) Otel + yönetici oluştur
 
