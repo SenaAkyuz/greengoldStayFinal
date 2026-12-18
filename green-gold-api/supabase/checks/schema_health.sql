@@ -11,7 +11,9 @@ expected_tables(name) AS (VALUES
   -- 0019
   ('carbon_facility_profiles'), ('carbon_periods'), ('carbon_activity_records'),
   -- 0022
-  ('hotelrunner_store_activations')
+  ('hotelrunner_store_activations'),
+  -- 0024
+  ('platform_admins'), ('platform_audit_log')
 ),
 expected_functions(name) AS (VALUES
   ('current_hotel_id'), ('ingest_reservation_event'),
@@ -133,5 +135,24 @@ checks AS (
   WHERE n.nspname = 'public' AND p.prokind = 'f'
     AND (has_function_privilege('anon', p.oid, 'EXECUTE')
          OR has_function_privilege('authenticated', p.oid, 'EXECUTE'))
+
+  UNION ALL
+  -- 13) 0024: platform denetim kaydı değiştirilemez (tetikleyiciler yerinde)
+  SELECT 'platform_audit_log append-only tetikleyicileri',
+         count(*) = 2,
+         string_agg(t.tgname, ', ')
+  FROM pg_trigger t
+  WHERE t.tgrelid = to_regclass('public.platform_audit_log')
+    AND t.tgname IN ('platform_audit_log_no_update', 'platform_audit_log_no_truncate')
+    AND t.tgenabled <> 'D'
+
+  UNION ALL
+  -- 14) 0024: service_role denetim kaydını değiştiremez/silemez
+  SELECT 'yetki: service_role platform_audit_log UPDATE/DELETE/TRUNCATE yok',
+         to_regclass('public.platform_audit_log') IS NOT NULL
+           AND NOT has_table_privilege('service_role', 'public.platform_audit_log', 'UPDATE')
+           AND NOT has_table_privilege('service_role', 'public.platform_audit_log', 'DELETE')
+           AND NOT has_table_privilege('service_role', 'public.platform_audit_log', 'TRUNCATE'),
+         NULL
 )
 SELECT kontrol, ok, ayrinti FROM checks ORDER BY ok, kontrol;

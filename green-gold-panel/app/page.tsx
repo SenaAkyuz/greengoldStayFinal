@@ -13,7 +13,8 @@ import { normalizeRange } from '@/lib/range';
 import { LIVE_LINKS, overviewNextActions } from '@/lib/panel/overview';
 import { HotelPanelFrame } from './components/panel/HotelPanelFrame';
 import { OverviewView } from './components/panel/OverviewView';
-import { getLocale } from '@/lib/i18n/server';
+import { getLocale, localizedRedirect } from '@/lib/i18n/server';
+import { getPlatformAdminStatus } from '@/lib/admin-api';
 import { tx } from '@/lib/i18n/locale';
 
 /**
@@ -78,6 +79,12 @@ export default async function OverviewPage({
     ]);
 
   const hotel = hotelRes.data;
+
+  // Otele bağlı olmayan platform yöneticisi (Green Gold ekibi) için otel
+  // paneli boş kalır; onu yönetim bölümüne götür. Karar API'den (/admin/me).
+  if (!hotel && (await getPlatformAdminStatus(token, locale)) === true) {
+    return localizedRedirect('/yonetim/oteller');
+  }
 
   return (
     <HotelPanelFrame

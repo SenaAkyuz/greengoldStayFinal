@@ -5,7 +5,7 @@
  *
  * Desteklenen zincir: from().select().eq().neq().in().gte().lt().order().limit().single()
  * ve await (thenable) ile dizi sonucu; ayrıca insert().select().single(),
- * update().eq().select().single().
+ * update().eq().select().single(), delete().eq().
  *
  * ⚠️ rpc() DESTEĞİNİN SINIRI: `db.rpc(name, args)` yalnızca çağrının YAPILDIĞINI
  * ve hangi ARGÜMANLARLA yapıldığını kaydeder; test yazarının verdiği sahte
@@ -160,6 +160,13 @@ class FakeQueryBuilder implements PromiseLike<FakeResult<Row[]>> {
   }
 
   private pendingUpdate: Row | null = null;
+  private pendingDelete = false;
+
+  /** supabase .delete().eq(...): eq filtreleriyle eşleşen satırları siler. */
+  delete(): this {
+    this.pendingDelete = true;
+    return this;
+  }
 
   update(patch: Row): this {
     this.pendingUpdate = patch;
@@ -168,6 +175,15 @@ class FakeQueryBuilder implements PromiseLike<FakeResult<Row[]>> {
 
   private resolveRows(): Row[] {
     if (this.insertedRows) return this.insertedRows;
+
+    if (this.pendingDelete) {
+      const all = this.store[this.table] ?? [];
+      const gone = all.filter((r) =>
+        this.eqFilters.every((f) => r[f.col] === f.val),
+      );
+      this.store[this.table] = all.filter((r) => !gone.includes(r));
+      return gone;
+    }
 
     // update: eq filtreleriyle eşleşen satırları yerinde güncelle, onları dön.
     if (this.pendingUpdate) {
