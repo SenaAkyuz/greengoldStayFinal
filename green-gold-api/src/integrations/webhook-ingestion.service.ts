@@ -1,6 +1,7 @@
 import { createHash } from 'crypto';
 import {
   BadRequestException,
+  ConflictException,
   ForbiddenException,
   Injectable,
   Logger,
@@ -17,8 +18,10 @@ import {
 } from './secret-resolver';
 import type {
   ParsedEvent,
+  ProviderAdapter,
   WebhookQuery,
 } from './adapters/provider-adapter.interface';
+import { HOTELRUNNER_PROVIDER } from './adapters/hotelrunner.adapter';
 import {
   NormalizedEventValidationError,
   type NormalizedReservationEvent,
@@ -88,6 +91,7 @@ function safeSnapshot(
     reservation_status: event.reservation_status,
     greengold: event.greengold,
     occurred_at: event.occurred_at,
+    ...(event.stay ? { stay: event.stay } : {}),
   };
 }
 
@@ -135,6 +139,117 @@ export class WebhookIngestionService {
       throw new ForbiddenException('Entegrasyon aktif değil.');
     }
 
+    return this.ingestForIntegration(
+      adapter,
+      integration,
+      providerParam,
+      rawBody,
+      headers,
+      query,
+    );
+  }
+
+  /**
+   * HotelRunner Store/uygulama push'u için TEK adres:
+   * `POST /integrations/hotelrunner/push?token=…&hr_id=…`.
+   *
+   * HotelRunner callback adresini uygulama düzeyinde tek bir URL olarak
+   * isteyebilir (otel başına routing id'li adres veremeyebiliriz). Bu yol
+   * entegrasyonu `hr_id` ile bulur ve token'ı her adayın secret'ıyla sabit
+   * zamanda karşılaştırır. Yalnız TEK entegrasyon doğrularsa işlenir; birden
+   * fazlası aynı token'la doğrularsa (olmaması gerekir) belirsizlik -> 409.
+   * Routing id'li eski adres aynen çalışmaya devam eder.
+   */
+  async ingestHotelRunnerPush(
+    rawBody: Buffer | undefined,
+    headers: Record<string, string | string[] | undefined>,
+    query: WebhookQuery = {},
+  ): Promise<IngestResult> {
+    if (!rawBody || rawBody.length === 0) {
+      throw new BadRequestException('Boş webhook body.');
+    }
+    if (rawBody.length > MAX_BODY_BYTES) {
+      throw new PayloadTooLargeException('Webhook body çok büyük.');
+    }
+    const adapter = this.registry.resolve(HOTELRUNNER_PROVIDER);
+    const hrId = (query.hr_id ?? '').trim();
+    if (!adapter || !hrId || hrId.length > 200 || !query.token) {
+      throw new NotFoundException('Entegrasyon bulunamadı.');
+    }
+
+    const { data, error } = await this.supabase.db
+      .from('hotel_integrations')
+      .select(HOTEL_INTEGRATION_COLUMNS)
+      .eq('provider', HOTELRUNNER_PROVIDER)
+      .eq('external_property_id', hrId)
+      .eq('status', 'active')
+      .limit(10);
+    if (error) {
+      throw new ServiceUnavailableException({
+        code: 'integration_lookup_failed',
+        message: 'Entegrasyon okunamadı — lütfen tekrar deneyin.',
+      });
+    }
+    const candidates = (data ?? []) as HotelIntegrationRow[];
+    if (candidates.length === 0) {
+      throw new NotFoundException('Entegrasyon bulunamadı.');
+    }
+
+    const matches: HotelIntegrationRow[] = [];
+    for (const integration of candidates) {
+      const { candidates: secrets } = await this.resolveSecrets(integration);
+      if (
+        secrets.some((secret) =>
+          adapter.verifySignature({ rawBody, headers, query, secret }),
+        )
+      ) {
+        matches.push(integration);
+      }
+    }
+
+    if (matches.length === 0) {
+      if (candidates.length === 1) {
+        await this.logRejectedDelivery(
+          candidates[0],
+          HOTELRUNNER_PROVIDER,
+          sha256Hex(rawBody),
+          {
+            signatureVerified: false,
+            processingStatus: 'rejected_bad_signature',
+            errorCode: 'signature_mismatch',
+            providerEventId: null,
+            normalizedSnapshot: null,
+          },
+        );
+      }
+      throw new UnauthorizedException('Geçersiz imza.');
+    }
+    if (matches.length > 1) {
+      throw new ConflictException({
+        code: 'ambiguous_integration',
+        message: 'Bu tesis birden fazla entegrasyonla eşleşiyor.',
+      });
+    }
+
+    return this.ingestForIntegration(
+      adapter,
+      matches[0],
+      HOTELRUNNER_PROVIDER,
+      rawBody,
+      headers,
+      query,
+    );
+  }
+
+  /** Entegrasyonu bulunmuş (ve aktif) bir bildirimin doğrulanıp uygulanması. */
+  private async ingestForIntegration(
+    adapter: ProviderAdapter,
+    integration: HotelIntegrationRow,
+    providerParam: string,
+    rawBody: Buffer,
+    headers: Record<string, string | string[] | undefined>,
+    query: WebhookQuery,
+  ): Promise<IngestResult> {
     const payloadHash = sha256Hex(rawBody);
 
     // Secret çözümü environment'a göre: sandbox env'den, production Supabase

@@ -309,3 +309,41 @@ npm run rotate-integration-secret -- --integration-id <uuid> --phase complete
   mesajla çıkar, yarım kayıt bırakmaz.
 - Adımlar arasında hata olursa **rollback** (otel + auth kullanıcı geri alınır).
 - Davet linki ve şifreler **log dosyasına yazılmaz**.
+
+## HotelRunner Store aktivasyonu (migration 0022)
+
+HotelRunner'ın "3rd Party Account Verification" akışı: otel, Green Gold'un
+verdiği kodu HotelRunner Store'da girer; HotelRunner kodu bize sorar ve
+tesisin `hr_id` + `token`'ını gönderir. Token Vault'a yazılır, entegrasyon
+kendiliğinden açılır — `create-integration` / `store-integration-secret`
+adımlarına gerek kalmaz.
+
+```bash
+# Otele kod ver (otel + ortam başına tek geçerli kod; varsa mevcut kod gösterilir)
+npm run create-hotelrunner-code -- --hotel-key <public_widget_key|hotel_code> \
+  --environment sandbox --contact-email <otel yetkilisi> [--expires-days 90] [--dry-run]
+
+# Kodu iptal et (bağlı entegrasyon olduğu gibi kalır)
+npm run create-hotelrunner-code -- --hotel-key <...> --environment sandbox --revoke
+```
+
+Kod panelde **Entegrasyon → HotelRunner** kartında da görünür.
+
+HotelRunner'a verilecek adresler (API'nin herkese açık adresiyle):
+
+| Ne | Adres |
+|---|---|
+| Uygunluk (getEligibility) | `GET  https://<api>/integrations/hotelrunner/store/<HOTELRUNNER_STORE_KEY>/eligibility` |
+| Kimlik bilgisi (Push Campaign Credentials) | `POST https://<api>/integrations/hotelrunner/store/<HOTELRUNNER_STORE_KEY>/credentials` |
+| Rezervasyon push'u (uygulama düzeyinde tek adres) | `POST https://<api>/integrations/hotelrunner/push` (HotelRunner `?token=…&hr_id=…` ekler) |
+
+HotelRunner başlık ekleyebiliyorsa anahtarı adres yerine `Authorization: Bearer <anahtar>`
+ya da `x-greengold-store-key` başlığında gönderin ve yolsuz adresleri kullanın
+(`…/store/eligibility`, `…/store/credentials`) — adres yolu Vercel istek loglarında görünür.
+`HOTELRUNNER_STORE_KEY` tanımlı değilse Store uçları 404 döner.
+
+Notlar:
+- Otel başına routing id'li eski push adresi (`/integrations/webhooks/hotelrunner/<routing_id>`) çalışmaya devam eder.
+- Sandbox entegrasyonlarında secret önce env'den (`INTEGRATION_SECRET_<REF>`), yoksa Vault'tan okunur.
+- Kimlik bilgisi uç akışında token, saklanmadan önce HotelRunner API'sinde 1 istekle doğrulanır.
+

@@ -39,6 +39,12 @@ export class DashboardIntegrationsController {
     });
   }
 
+  // GET /dashboard/hotelrunner-store (auth'lı, tenant-scoped) — otelin Store aktivasyon kodu.
+  @Get('hotelrunner-store')
+  async hotelRunnerStore(@Req() req: AuthenticatedRequest) {
+    return this.integrationsRead.getHotelRunnerStoreStatus(req.auth.hotelId);
+  }
+
   // GET /dashboard/integration-health (auth'lı, tenant-scoped) — secret asla dönmez.
   @Get('integration-health')
   async integrationHealth(@Req() req: AuthenticatedRequest) {

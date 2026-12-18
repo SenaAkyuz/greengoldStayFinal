@@ -5,7 +5,9 @@ import {
   getWidgetEmbedSrc,
   getWidgetEventsSummary,
   getIntegrationHealth,
+  getHotelRunnerStore,
   type HotelInfo,
+  type HotelRunnerStoreActivation,
   type IntegrationHealthItem,
 } from '@/lib/api';
 import { Card, CardHeader, Notice, PageHeader, StatusPill, Stepper } from '../components/ui';
@@ -13,6 +15,7 @@ import { isWidgetSrcValid, widgetSetupSteps } from '@/lib/panel/integration-setu
 import styles from '../components/panel/panel.module.css';
 import { HotelPanelFrame } from '../components/panel/HotelPanelFrame';
 import { IntegrationCard } from '../components/IntegrationCard';
+import { StoreActivationCodes } from '../components/panel/StoreActivationCodes';
 import { getLocale } from '@/lib/i18n/server';
 import { intlLocale, tx, type Locale } from '@/lib/i18n/locale';
 
@@ -28,11 +31,14 @@ export default async function IntegrationPage() {
   // Son 30 gün etkileşim sinyali — API'de tüm-zamanlar endpoint'i yok, bu
   // yüzden "ilk etkileşim" değil yalnızca "son 30 günde etkileşim" iddia
   // ediyoruz. İstek başarısızsa durum "bilinmiyor" (etkileşim yok VARSAYILMAZ).
-  const [hotelRes, summaryRes, integrationHealthRes] = await Promise.all([
+  const [hotelRes, summaryRes, integrationHealthRes, storeRes] = await Promise.all([
     getHotel(token),
     getWidgetEventsSummary(token, '30d'),
     getIntegrationHealth(token),
+    getHotelRunnerStore(token),
   ]);
+  // Store kodu okunamazsa (ör. eski API) kart kodsuz gösterilir; hata sayılmaz.
+  const storeActivations = storeRes.data?.available ? storeRes.data.activations : [];
   const hotel = hotelRes.data;
   const recentViews = summaryRes.error || !summaryRes.data ? null : summaryRes.data.views > 0;
 
@@ -110,6 +116,7 @@ export default async function IntegrationPage() {
               hotel={hotel}
               integrations={integrationHealthRes.data?.integrations ?? []}
               loadFailed={!!integrationHealthRes.error}
+              storeActivations={storeActivations}
               locale={locale}
             />
           </>
@@ -176,11 +183,13 @@ function ReservationSystemConnection({
   hotel,
   integrations,
   loadFailed,
+  storeActivations,
   locale,
 }: {
   hotel: HotelInfo;
   integrations: IntegrationHealthItem[];
   loadFailed: boolean;
+  storeActivations: HotelRunnerStoreActivation[];
   locale: Locale;
 }) {
   const t = (tr: string, en: string) => tx(locale, tr, en);
@@ -231,6 +240,10 @@ function ReservationSystemConnection({
         </div>
       </div>
 
+      {storeActivations.length > 0 && (
+        <StoreActivationCodes activations={storeActivations} tz={tz} locale={locale} />
+      )}
+
       <div className={styles.gapTop}>
         {loadFailed ? (
           <Notice tone="warning">{t('Bağlantı durumu şu an alınamadı.', 'The connection status is unavailable right now.')}</Notice>
@@ -265,15 +278,23 @@ function ReservationSystemConnection({
         <summary>{t('HotelRunner kurulum adımları', 'HotelRunner setup steps')}</summary>
         {en ? (
           <ol className={styles.numSteps}>
-            <li>Create an app for Green Gold in your HotelRunner dashboard, then send the hotel ID (HR_ID) and key (TOKEN) it gives you to the Green Gold team through a secure channel.</li>
-            <li>Set up an add-on in your booking engine with the code <code>GREENGOLD</code> (or that name if there is no code field) and a nightly price of <strong>{price}</strong>.</li>
+            {storeActivations.length > 0 ? (
+              <li>Activate Green Gold in the HotelRunner Store and enter your activation code above. HotelRunner then shares the connection details with Green Gold automatically; no key needs to be sent by hand.</li>
+            ) : (
+              <li>Create an app for Green Gold in your HotelRunner dashboard, then send the hotel ID (HR_ID) and key (TOKEN) it gives you to the Green Gold team through a secure channel.</li>
+            )}
+            <li>Set up an add-on in your booking engine with the code <code>GREENGOLD</code> (or that name if there is no code field), repeated <strong>per night</strong>, with a nightly price of <strong>{price}</strong>. The total then grows with rooms and nights.</li>
             <li>Enter the notification URL provided by the Green Gold team as the booking notification URL in HotelRunner.</li>
             <li>Notifications start arriving once the connection is active. The Bookings and Payments screens open in <strong>Phase 2</strong>; until then they show as “Coming soon”.</li>
           </ol>
         ) : (
         <ol className={styles.numSteps}>
-          <li>HotelRunner panelinizde Green Gold için bir uygulama açın; verilen otel kimliğini (HR_ID) ve anahtarı (TOKEN) Green Gold ekibine güvenli bir kanaldan iletin.</li>
-          <li>Rezervasyon motorunuzda bir ekstra ürün tanımlayın: kodu (kod alanı yoksa adı) <code>GREENGOLD</code>, gecelik fiyatı <strong>{price}</strong>.</li>
+          {storeActivations.length > 0 ? (
+            <li>HotelRunner Store’da Green Gold’u etkinleştirin ve yukarıdaki aktivasyon kodunu girin. HotelRunner bağlantı bilgilerini Green Gold’a otomatik iletir; elle anahtar göndermeniz gerekmez.</li>
+          ) : (
+            <li>HotelRunner panelinizde Green Gold için bir uygulama açın; verilen otel kimliğini (HR_ID) ve anahtarı (TOKEN) Green Gold ekibine güvenli bir kanaldan iletin.</li>
+          )}
+          <li>Rezervasyon motorunuzda bir ekstra ürün tanımlayın: kodu (kod alanı yoksa adı) <code>GREENGOLD</code>, <strong>her gece</strong> tekrarlanan, gecelik fiyatı <strong>{price}</strong>. Böylece tutar oda ve gece sayısıyla birlikte artar.</li>
           <li>Green Gold ekibinin ilettiği bildirim adresini HotelRunner’da rezervasyon bildirim adresi olarak girin.</li>
           <li>Bağlantı etkinleşince bildirimler alınmaya başlar. Rezervasyonlar ve Tahsilatlar ekranları <strong>Faz 2</strong>’de açılacak; şu an “Yakında” olarak görünür.</li>
         </ol>

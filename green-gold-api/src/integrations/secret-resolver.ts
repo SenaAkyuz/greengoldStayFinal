@@ -162,7 +162,32 @@ export class UnavailableProductionSecretResolver implements SecretResolver {
 }
 
 /**
- * Environment'a göre resolver seçer. Sandbox env'den okur (değişmedi).
+ * SANDBOX resolver (Vault istemcisi verildiğinde) — önce env, env'de secret
+ * yoksa Vault. HotelRunner Store aktivasyonu sandbox tesislerin token'ını da
+ * Vault'a yazar (sunucuda env değişkeni oluşturulamaz); elle kurulan sandbox
+ * entegrasyonları eskisi gibi env'den okunur.
+ */
+export class SandboxEnvThenVaultResolver implements SecretResolver {
+  readonly name = 'env-then-vault';
+  readonly supportedEnvironments = ['sandbox'] as const;
+
+  private readonly env = new EnvSecretResolver();
+  private readonly vault: VaultIntegrationSecretResolver;
+
+  constructor(db: IntegrationVaultClient) {
+    this.vault = new VaultIntegrationSecretResolver(db);
+  }
+
+  async resolve(refs: IntegrationSecretRefs): Promise<ResolvedSecrets> {
+    const fromEnv = await this.env.resolve(refs);
+    if (fromEnv.candidates.length > 0) return fromEnv;
+    return this.vault.resolve(refs);
+  }
+}
+
+/**
+ * Environment'a göre resolver seçer. Sandbox env'den okur; Vault istemcisi
+ * verilirse env'de bulunamayan secret Vault'ta aranır.
  * Production yalnızca Vault istemcisi verilirse Vault'tan okur; verilmezse
  * fail-closed resolver döner. Çağıran taraf ayrıca `isResolverAllowedFor`
  * ile kapıyı kontrol etmelidir (ör. activate-integration).
@@ -171,7 +196,11 @@ export function resolverForEnvironment(
   environment: string,
   vault?: IntegrationVaultClient,
 ): SecretResolver {
-  if (environment === 'sandbox') return new EnvSecretResolver();
+  if (environment === 'sandbox') {
+    return vault
+      ? new SandboxEnvThenVaultResolver(vault)
+      : new EnvSecretResolver();
+  }
   if (environment === 'production' && vault) {
     return new VaultIntegrationSecretResolver(vault);
   }
