@@ -114,7 +114,7 @@ function StatusActions({ hotel, locale }: { hotel: PlatformHotel; locale: Locale
   const suspendFormId = `suspend-${hotel.id}`;
   return (
     <div>
-      <div style={{ display: 'flex', gap: 'var(--ds-space-2)', flexWrap: 'wrap' }}>
+      <div className={styles.adminActions}>
         {can.activate && (
           <form action={activate}>
             <Button type="submit" size="sm" disabled={activating || can.activateBlocked}>
@@ -173,7 +173,7 @@ function HotelRunnerCodes({ hotel, locale }: { hotel: PlatformHotel; locale: Loc
       ) : (
         <p className={styles.small}>{t('Henüz kod yok.', 'No code yet.')}</p>
       )}
-      <form action={create} className={styles.gapTopSm} style={{ display: 'flex', gap: 'var(--ds-space-2)', flexWrap: 'wrap', alignItems: 'end' }}>
+      <form action={create} className={`${styles.gapTopSm} ${styles.codeForm}`}>
         <Field id={`env-${hotel.id}`} label={t('Ortam', 'Environment')}>
           {(c) => (
             <Select {...c} name="environment" defaultValue="sandbox">
@@ -265,15 +265,15 @@ function HotelCard({ hotel, locale }: { hotel: PlatformHotel; locale: Locale }) 
       <dl className={styles.facts}>
         <div>
           <dt>{t('Yönetici', 'Manager')}</dt>
-          <dd>{hotel.managers.length ? hotel.managers.map((m) => m.email).join(', ') : '—'}</dd>
+          <dd className={styles.breakCode}>{hotel.managers.length ? hotel.managers.map((m) => m.email).join(', ') : '—'}</dd>
         </div>
         <div>
           <dt>{t('İzinli alan adları', 'Allowed domains')}</dt>
-          <dd>{hotel.allowed_origins.length ? hotel.allowed_origins.join(', ') : t('henüz yok', 'none yet')}</dd>
+          <dd className={styles.breakCode}>{hotel.allowed_origins.length ? hotel.allowed_origins.join(', ') : t('henüz yok', 'none yet')}</dd>
         </div>
         <div>
           <dt>{t('Widget anahtarı', 'Widget key')}</dt>
-          <dd><code>{hotel.public_widget_key}</code></dd>
+          <dd className={styles.breakCode}><code>{hotel.public_widget_key}</code></dd>
         </div>
       </dl>
       <div className={styles.gapTop}>

@@ -188,3 +188,11 @@ a.monthRow:focus-visible { outline: 3px solid var(--ds-color-focus); outline-off
 .numSteps li::before { content: counter(st); position: absolute; left: 0; top: 0; width: 24px; height: 24px; display: grid; place-items: center; border-radius: 50%; border: 1.5px solid var(--ds-palette-sun-500); color: var(--ds-color-heading); font-size: 12px; font-weight: 700; }
 @media (max-width: 767px) { .connGrid { grid-template-columns: 1fr; } .priceAlert { grid-template-columns: 1fr; } }
 .code code, .priceAlert code, .details code, .numSteps code { font-family: var(--ds-font-mono); font-size: 0.92em; }
+/* Platform yönetimi (/yonetim/oteller): uzun anahtar/kodlar dar ekranda kırılır; kod formu mobilde tek sütun. */
+.breakCode { min-width: 0; overflow-wrap: anywhere; }
+.adminActions { display: flex; flex-wrap: wrap; gap: var(--ds-space-2); }
+.codeForm { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)) auto; align-items: end; gap: var(--ds-space-3); }
+@media (max-width: 767px) {
+  .codeForm { grid-template-columns: 1fr; }
+  .codeForm > button { justify-self: start; }
+}
