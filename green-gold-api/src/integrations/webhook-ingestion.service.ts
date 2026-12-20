@@ -11,6 +11,7 @@ import {
   UnauthorizedException,
 } from '@nestjs/common';
 import { SupabaseService } from '../supabase/supabase.service';
+import { PlainResponse } from '../common/response.interceptor';
 import { ProviderRegistryService } from './provider-registry';
 import {
   resolverForEnvironment,
@@ -114,11 +115,9 @@ export class WebhookIngestionService {
     if (!rawBody || rawBody.length === 0) {
       throw new BadRequestException('Boş webhook body.');
     }
-    if (rawBody.length > MAX_BODY_BYTES) {
-      throw new PayloadTooLargeException('Webhook body çok büyük.');
-    }
 
     const adapter = this.registry.resolve(providerParam);
+    this.assertBodySize(rawBody, adapter);
     if (!adapter) {
       // Bilinmeyen provider -> enumeration'a karşı generic 404 (hangi
       // provider'ların var olduğunu sızdırma).
@@ -168,10 +167,8 @@ export class WebhookIngestionService {
     if (!rawBody || rawBody.length === 0) {
       throw new BadRequestException('Boş webhook body.');
     }
-    if (rawBody.length > MAX_BODY_BYTES) {
-      throw new PayloadTooLargeException('Webhook body çok büyük.');
-    }
     const adapter = this.registry.resolve(HOTELRUNNER_PROVIDER);
+    this.assertBodySize(rawBody, adapter);
     const hrId = (query.hr_id ?? '').trim();
     if (!adapter || !hrId || hrId.length > 200 || !query.token) {
       throw new NotFoundException('Entegrasyon bulunamadı.');
@@ -241,6 +238,27 @@ export class WebhookIngestionService {
     );
   }
 
+  private assertBodySize(
+    rawBody: Buffer,
+    adapter: ProviderAdapter | null | undefined,
+  ): void {
+    if (rawBody.length > (adapter?.maxBodyBytes ?? MAX_BODY_BYTES)) {
+      throw new PayloadTooLargeException('Webhook body çok büyük.');
+    }
+  }
+
+  /**
+   * Başarılı teslimin HTTP cevabı: sağlayıcının beklediği sabit gövde varsa o
+   * (zarfsız), yoksa işleme sonucu (ortak zarfla).
+   */
+  acknowledge(
+    providerParam: string,
+    result: IngestResult,
+  ): PlainResponse | IngestResult {
+    const ack = this.registry.resolve(providerParam)?.acknowledgement;
+    return ack ? new PlainResponse(ack) : result;
+  }
+
   /** Entegrasyonu bulunmuş (ve aktif) bir bildirimin doğrulanıp uygulanması. */
   private async ingestForIntegration(
     adapter: ProviderAdapter,
@@ -279,8 +297,9 @@ export class WebhookIngestionService {
 
     let parsed: ParsedEvent[];
     try {
-      parsed = adapter.parseEvents({
+      parsed = await adapter.parseEvents({
         rawBody,
+        headers,
         query,
         productCode: integration.product_code,
       });

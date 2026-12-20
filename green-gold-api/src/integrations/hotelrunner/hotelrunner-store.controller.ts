@@ -12,7 +12,9 @@ import {
 import type { RawBodyRequest } from '@nestjs/common';
 import { ThrottlerGuard } from '@nestjs/throttler';
 import type { Request } from 'express';
+import { PlainResponse } from '../../common/response.interceptor';
 import { Public } from '../../common/route-metadata';
+import { HOTELRUNNER_PROVIDER } from '../adapters/hotelrunner.adapter';
 import { WebhookIngestionService } from '../webhook-ingestion.service';
 import type { WebhookQuery } from '../adapters/provider-adapter.interface';
 import {
@@ -45,6 +47,9 @@ function flatQuery(query: Request['query']): WebhookQuery {
  *
  * Uygulama düzeyinde tek push adresi:
  *   POST /integrations/hotelrunner/push?token=&hr_id=
+ *
+ * Başarılı cevaplar ortak zarfa SARILMAZ (PlainResponse): HotelRunner alanları
+ * (`eligible`, `status`) en üst düzeyde bekler.
  */
 @Public()
 @UseGuards(ThrottlerGuard)
@@ -56,51 +61,56 @@ export class HotelRunnerStoreController {
   ) {}
 
   @Get('store/eligibility')
-  eligibility(@Query() query: unknown, @Req() req: Request) {
+  async eligibility(@Query() query: unknown, @Req() req: Request) {
     this.store.authorize(presentedStoreKey(req.headers));
-    return this.store.eligibility(flat(query));
+    return new PlainResponse(await this.store.eligibility(flat(query)));
   }
 
   @Get('store/:key/eligibility')
-  eligibilityWithPathKey(
+  async eligibilityWithPathKey(
     @Param('key') key: string,
     @Query() query: unknown,
     @Req() req: Request,
   ) {
     this.store.authorize(presentedStoreKey(req.headers, key));
-    return this.store.eligibility(flat(query));
+    return new PlainResponse(await this.store.eligibility(flat(query)));
   }
 
   @Post('store/credentials')
   @HttpCode(200)
-  credentials(
+  async credentials(
     @Body() body: unknown,
     @Query() query: unknown,
     @Req() req: Request,
   ) {
     this.store.authorize(presentedStoreKey(req.headers));
-    return this.store.receiveCredentials({ ...flat(query), ...flat(body) });
+    return new PlainResponse(
+      await this.store.receiveCredentials({ ...flat(query), ...flat(body) }),
+    );
   }
 
   @Post('store/:key/credentials')
   @HttpCode(200)
-  credentialsWithPathKey(
+  async credentialsWithPathKey(
     @Param('key') key: string,
     @Body() body: unknown,
     @Query() query: unknown,
     @Req() req: Request,
   ) {
     this.store.authorize(presentedStoreKey(req.headers, key));
-    return this.store.receiveCredentials({ ...flat(query), ...flat(body) });
+    return new PlainResponse(
+      await this.store.receiveCredentials({ ...flat(query), ...flat(body) }),
+    );
   }
 
   @Post('push')
   @HttpCode(200)
-  push(@Req() req: RawBodyRequest<Request>) {
-    return this.ingestion.ingestHotelRunnerPush(
+  async push(@Req() req: RawBodyRequest<Request>) {
+    const result = await this.ingestion.ingestHotelRunnerPush(
       req.rawBody,
       req.headers,
       flatQuery(req.query),
     );
+    return this.ingestion.acknowledge(HOTELRUNNER_PROVIDER, result);
   }
 }

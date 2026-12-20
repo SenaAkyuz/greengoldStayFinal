@@ -1,10 +1,15 @@
 import { INestApplication, ValidationPipe } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
+import type { NestExpressApplication } from '@nestjs/platform-express';
 import { AppModule } from './app.module';
 import { ResponseInterceptor } from './common/response.interceptor';
 import { AllExceptionsFilter } from './common/http-exception.filter';
 import { SupabaseService } from './supabase/supabase.service';
 import { createWidgetCors } from './common/widget-cors';
+import {
+  HOTELRUNNER_MAX_BODY_BYTES,
+  isHotelRunnerPushForm,
+} from './integrations/hotelrunner/push-request';
 
 /**
  * Lokal (main.ts, app.listen) ve serverless girişi (api/index.ts) AYNI
@@ -16,6 +21,14 @@ export function configureApp(app: INestApplication): void {
   // CORS KİLİDİ (Adım 8): global açık CORS YOK. Yalnızca /widget/* için
   // per-hotel origin allow-list. /dashboard/* server-side çağrılır -> CORS gereksiz.
   app.use('/widget', createWidgetCors(app.get(SupabaseService)));
+
+  // HotelRunner push'u: standart parser multipart gövdeyi hiç okumaz ve form
+  // gövdesini 100 KB'ta keser. Yalnız push adreslerinde gövde ham okunur
+  // (req.rawBody); diğer uçların parser'ı ve sınırı değişmez.
+  (app as NestExpressApplication).useBodyParser('raw', {
+    type: isHotelRunnerPushForm,
+    limit: HOTELRUNNER_MAX_BODY_BYTES,
+  });
 
   // Runtime DTO doğrulaması: bilinmeyen alanları reddet, tipleri dönüştür.
   app.useGlobalPipes(

@@ -14,6 +14,7 @@ import type {
   WebhookParseInput,
   WebhookVerificationInput,
 } from './provider-adapter.interface';
+import { HOTELRUNNER_MAX_BODY_BYTES } from '../hotelrunner/push-request';
 
 /**
  * HotelRunner App Manager REST API adapter'ı.
@@ -153,13 +154,9 @@ export function hotelRunnerStay(
     (rooms.length > 0 && rooms.length <= MAX_STAY_ROOMS ? rooms.length : null);
   if (roomCount !== null) stay.room_count = roomCount;
 
-  const isCancelled = (v: unknown) => {
-    const s = nonEmptyString(v)?.toLowerCase();
-    return s !== undefined && CANCELLED_STATES.has(s);
-  };
   const live = rooms
     .map((r, i) => ({ r, n: roomNights[i] }))
-    .filter(({ r }) => !isCancelled(r?.state));
+    .filter(({ r }) => !isCancelledState(r?.state));
   const counted =
     live.length > 0 ? live : rooms.map((r, i) => ({ r, n: roomNights[i] }));
   let total = 0;
@@ -181,6 +178,11 @@ export function hotelRunnerStay(
   return Object.keys(stay).length > 0 ? stay : undefined;
 }
 
+function isCancelledState(value: unknown): boolean {
+  const s = nonEmptyString(value)?.toLowerCase();
+  return s !== undefined && CANCELLED_STATES.has(s);
+}
+
 function mapStatus(state: string): ReservationStatus {
   if (ACTIVE_STATES.has(state)) return 'confirmed';
   if (CANCELLED_STATES.has(state)) return 'cancelled';
@@ -196,6 +198,8 @@ function mapStatus(state: string): ReservationStatus {
  *   yeniden uygulanır (aynı durum = idempotent, tutar güncellenir). 'modified'
  *   kullanılmaz çünkü baseline kaçırılmışsa çekirdek onu reddeder.
  * - `canceled` -> 'cancelled', katkı 'voided'.
+ * - Kısmi iptal: rezervasyon sürerken iptal edilen odanın ekstrası toplama
+ *   GİRMEZ (konaklama oda-gecesiyle aynı kural).
  * - Ödeme: HotelRunner ekstranın tahsil edildiğini satır bazında bildirmez.
  *   Bu yüzden katkı ASLA 'collected' sayılmaz; 'pending' kalır.
  */
@@ -222,6 +226,9 @@ export function mapHotelRunnerReservation(
     ? (raw.rooms as HotelRunnerRoom[])
     : [];
   for (const room of rooms) {
+    if (reservationStatus !== 'cancelled' && isCancelledState(room?.state)) {
+      continue;
+    }
     const extras = Array.isArray(room?.extras)
       ? (room.extras as HotelRunnerExtra[])
       : [];
@@ -269,11 +276,37 @@ export function mapHotelRunnerReservation(
   });
 }
 
-/** Push gövdesi: application/x-www-form-urlencoded, `data=<JSON>`. */
-export function readHotelRunnerPushBody(
+/**
+ * Push formunun `data` alanı. Doküman metni `application/x-www-form-urlencoded`
+ * der, aynı sayfadaki örnek kod ise `multipart/form-data` (FormData) gönderir;
+ * ikisi de kabul edilir.
+ */
+async function readDataField(
   rawBody: Buffer,
-): HotelRunnerReservation[] {
-  const data = new URLSearchParams(rawBody.toString('utf8')).get('data');
+  contentType: string,
+): Promise<string | null> {
+  if (!/^\s*multipart\/form-data/i.test(contentType)) {
+    return new URLSearchParams(rawBody.toString('utf8')).get('data');
+  }
+  try {
+    const form = await new Response(new Uint8Array(rawBody), {
+      headers: { 'content-type': contentType },
+    }).formData();
+    const value = form.get('data');
+    return value === null || typeof value === 'string'
+      ? value
+      : await value.text();
+  } catch {
+    fail('invalid_payload', 'multipart gövde okunamadı.');
+  }
+}
+
+/** Push gövdesi: form alanı `data=<JSON>`. */
+export async function readHotelRunnerPushBody(
+  rawBody: Buffer,
+  contentType = '',
+): Promise<HotelRunnerReservation[]> {
+  const data = await readDataField(rawBody, contentType);
   if (!data) fail('invalid_payload', "Form alanı 'data' eksik.");
   let parsed: unknown;
   try {
@@ -311,6 +344,9 @@ export function mapHotelRunnerReservations(
 export class HotelRunnerAdapter implements ProviderAdapter {
   readonly provider = HOTELRUNNER_PROVIDER;
   readonly configured = true;
+  readonly maxBodyBytes = HOTELRUNNER_MAX_BODY_BYTES;
+  /** Doküman (Realtime Push): callback cevabı `{ "status": "ok" }` olmalı. */
+  readonly acknowledgement = { status: 'ok' } as const;
 
   verifySignature(input: WebhookVerificationInput): boolean {
     const token = input.query.token;
@@ -318,10 +354,15 @@ export class HotelRunnerAdapter implements ProviderAdapter {
     return constantTimeEqual(token, input.secret);
   }
 
-  parseEvents(input: WebhookParseInput): ParsedEvent[] {
+  async parseEvents(input: WebhookParseInput): Promise<ParsedEvent[]> {
     const hrId = nonEmptyString(input.query.hr_id);
     if (!hrId) fail('invalid_payload', 'hr_id eksik.');
-    return mapHotelRunnerReservations(readHotelRunnerPushBody(input.rawBody), {
+    const contentType = input.headers['content-type'];
+    const reservations = await readHotelRunnerPushBody(
+      input.rawBody,
+      typeof contentType === 'string' ? contentType : '',
+    );
+    return mapHotelRunnerReservations(reservations, {
       hrId,
       productCode: input.productCode,
     });

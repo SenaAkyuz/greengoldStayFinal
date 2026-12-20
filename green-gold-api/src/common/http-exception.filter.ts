@@ -5,6 +5,7 @@ import {
   HttpException,
   HttpStatus,
   Logger,
+  PayloadTooLargeException,
 } from '@nestjs/common';
 import { Response } from 'express';
 
@@ -22,13 +23,25 @@ const CODE_BY_STATUS: Record<number, string> = {
 };
 
 /**
+ * body-parser boyut sınırını HttpException OLMAYAN bir hatayla bildirir;
+ * çevrilmezse istemci yanıltıcı bir 500 görür.
+ */
+function normalizeException(exception: unknown): unknown {
+  return exception instanceof Error &&
+    (exception as { type?: unknown }).type === 'entity.too.large'
+    ? new PayloadTooLargeException('İstek gövdesi çok büyük.')
+    : exception;
+}
+
+/**
  * Tüm hataları { success: false, data: null, error: { code, message } } formatına çevirir.
  */
 @Catch()
 export class AllExceptionsFilter implements ExceptionFilter {
   private readonly logger = new Logger(AllExceptionsFilter.name);
 
-  catch(exception: unknown, host: ArgumentsHost) {
+  catch(raw: unknown, host: ArgumentsHost) {
+    const exception = normalizeException(raw);
     const ctx = host.switchToHttp();
     const response = ctx.getResponse<Response>();
 
