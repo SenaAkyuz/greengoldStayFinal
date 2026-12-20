@@ -26,6 +26,7 @@ export interface WebhookVerificationInput {
 /** Parse için entegrasyon bağlamı — doğrulama SONRASI güvenilir değerler. */
 export interface WebhookParseInput {
   rawBody: Buffer;
+  headers: Record<string, string | string[] | undefined>;
   query: WebhookQuery;
   /** hotel_integrations.product_code — booking engine'deki Green Gold ekstrasının kodu. */
   productCode: string;
@@ -49,6 +50,13 @@ export interface ProviderAdapter {
   readonly provider: string;
   /** false ise (ör. SynXis) bu adapter henüz kullanılamaz — dokümana/sandbox'a bağlıdır. */
   readonly configured: boolean;
+  /** Gövde üst sınırı (bayt); yoksa çekirdeğin varsayılanı geçerlidir. */
+  readonly maxBodyBytes?: number;
+  /**
+   * Sağlayıcının başarılı teslimde beklediği cevap gövdesi. Tanımlıysa ortak
+   * `{ success, data, error }` zarfı olmadan, aynen gönderilir.
+   */
+  readonly acknowledgement?: Readonly<Record<string, unknown>>;
 
   /** Ham body + header + query + secret ile sağlayıcının doğrulama şemasını uygular. */
   verifySignature(input: WebhookVerificationInput): boolean;
@@ -58,5 +66,5 @@ export interface ProviderAdapter {
    * Zarfın kendisi bozuksa (body okunamıyor) NormalizedEventValidationError
    * fırlatır; tek tek event hataları ise `ok: false` sonucu olarak döner.
    */
-  parseEvents(input: WebhookParseInput): ParsedEvent[];
+  parseEvents(input: WebhookParseInput): ParsedEvent[] | Promise<ParsedEvent[]>;
 }

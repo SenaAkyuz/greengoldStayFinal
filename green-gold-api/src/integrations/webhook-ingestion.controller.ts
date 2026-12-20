@@ -1,4 +1,11 @@
-import { Controller, Param, Post, Req, UseGuards } from '@nestjs/common';
+import {
+  Controller,
+  HttpCode,
+  Param,
+  Post,
+  Req,
+  UseGuards,
+} from '@nestjs/common';
 import type { RawBodyRequest } from '@nestjs/common';
 import { ThrottlerGuard } from '@nestjs/throttler';
 import type { Request } from 'express';
@@ -24,18 +31,20 @@ export class WebhookIngestionController {
 
   // POST /integrations/webhooks/:provider/:routingId
   @Post(':provider/:routingId')
+  @HttpCode(200)
   async receive(
     @Param('provider') provider: string,
     @Param('routingId') routingId: string,
     @Req() req: RawBodyRequest<Request>,
   ) {
-    return this.ingestion.ingest(
+    const result = await this.ingestion.ingest(
       provider,
       routingId,
       req.rawBody,
       req.headers,
       flatQuery(req.query),
     );
+    return this.ingestion.acknowledge(provider, result);
   }
 }
 

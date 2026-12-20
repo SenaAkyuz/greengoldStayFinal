@@ -50,6 +50,44 @@ describe('mapHotelRunnerReservation', () => {
     expect(event.greengold.amount_minor).toBe(3030);
   });
 
+  it('kısmi iptal: iptal edilen odanın ekstrası toplanmaz', () => {
+    const room = (state: string, total: number) => ({
+      state,
+      extras: [{ code: 'GREENGOLD', is_extra: true, total }],
+    });
+    const event = mapHotelRunnerReservation(
+      hrReservation({ rooms: [room('reserved', 10), room('canceled', 20)] }),
+      CTX,
+    );
+    expect(event.greengold.selected).toBe(true);
+    expect(event.greengold.amount_minor).toBe(1000);
+
+    const onlyCancelledHadIt = mapHotelRunnerReservation(
+      hrReservation({
+        rooms: [{ state: 'reserved', extras: [] }, room('canceled', 20)],
+      }),
+      CTX,
+    );
+    expect(onlyCancelledHadIt.greengold.selected).toBe(false);
+  });
+
+  it('rezervasyon tümüyle iptalse katkı tutarı kayıtta kalır, durumu voided', () => {
+    const event = mapHotelRunnerReservation(
+      hrReservation({
+        state: 'canceled',
+        rooms: [
+          {
+            state: 'canceled',
+            extras: [{ code: 'GREENGOLD', is_extra: true, total: 20 }],
+          },
+        ],
+      }),
+      CTX,
+    );
+    expect(event.greengold.amount_minor).toBe(2000);
+    expect(event.greengold.payment_status).toBe('voided');
+  });
+
   it('ekstra seçilmemişse selected=false, tutar 0', () => {
     const event = mapHotelRunnerReservation(
       hrReservation({ rooms: [{ extras: [] }] }),
@@ -148,8 +186,9 @@ describe('HotelRunnerAdapter', () => {
     ).toBe(false);
   });
 
-  it('push gövdesindeki her rezervasyon ayrı sonuç üretir; bozuk olan diğerini durdurmaz', () => {
-    const results = adapter.parseEvents({
+  it('push gövdesindeki her rezervasyon ayrı sonuç üretir; bozuk olan diğerini durdurmaz', async () => {
+    const results = await adapter.parseEvents({
+      headers: {},
       rawBody: hrPushBody([
         hrReservation(),
         hrReservation({ hr_number: 'R2', state: 'mystery' }),
@@ -166,15 +205,22 @@ describe('HotelRunnerAdapter', () => {
     );
   });
 
-  it("form alanı 'data' yoksa veya JSON bozuksa zarf hatası fırlatır", () => {
-    const parse = (raw: string) => () =>
+  it("form alanı 'data' yoksa veya JSON bozuksa zarf hatası fırlatır", async () => {
+    const parse = (raw: string) =>
       adapter.parseEvents({
+        headers: {},
         rawBody: Buffer.from(raw),
         query: { hr_id: '12345' },
         productCode: 'GREENGOLD',
       });
-    expect(parse('foo=bar')).toThrow(NormalizedEventValidationError);
-    expect(parse('data=%7Bbroken')).toThrow(NormalizedEventValidationError);
-    expect(parse('data=%7B%7D')).toThrow(NormalizedEventValidationError);
+    await expect(parse('foo=bar')).rejects.toThrow(
+      NormalizedEventValidationError,
+    );
+    await expect(parse('data=%7Bbroken')).rejects.toThrow(
+      NormalizedEventValidationError,
+    );
+    await expect(parse('data=%7B%7D')).rejects.toThrow(
+      NormalizedEventValidationError,
+    );
   });
 });

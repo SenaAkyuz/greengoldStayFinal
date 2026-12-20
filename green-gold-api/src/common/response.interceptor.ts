@@ -14,8 +14,18 @@ export interface ResponseEnvelope<T> {
 }
 
 /**
+ * Zarfa SARILMADAN, olduğu gibi gönderilecek cevap. Cevap biçimini karşı
+ * tarafın belirlediği uçlar içindir (ör. HotelRunner push'a `{ status: 'ok' }`
+ * bekler). Panel ve widget uçlarında kullanılmaz; onlar ortak zarfı okur.
+ */
+export class PlainResponse<B = unknown> {
+  constructor(readonly body: B) {}
+}
+
+/**
  * Başarılı cevapları { success: true, data, error: null } zarfına sarar.
  * Handler zaten zarf döndürdüyse (success alanı varsa) tekrar sarmaz.
+ * `PlainResponse` dönerse yalnızca gövdesi gönderilir.
  */
 @Injectable()
 export class ResponseInterceptor<T> implements NestInterceptor<
@@ -30,6 +40,7 @@ export class ResponseInterceptor<T> implements NestInterceptor<
     // tiplemek zarfın içeriğini derleyici için görünür kılar (no-unsafe-*).
     return next.handle().pipe(
       map((data: T) => {
+        if (data instanceof PlainResponse) return data.body as T;
         if (
           data !== null &&
           typeof data === 'object' &&
