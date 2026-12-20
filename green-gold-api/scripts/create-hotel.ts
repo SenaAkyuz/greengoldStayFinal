@@ -187,7 +187,7 @@ function makeDeps(db: SupabaseClient): CreateHotelDeps {
 }
 
 function embedCode(widgetKey: string, apiBase: string): string {
-  return `<script src="https://cdn.greengold.example/green-gold-widget.v1.js"></script>
+  return `<script async src="https://cdn.greengold.example/green-gold-widget.v1.js"></script>
 <green-gold-widget data-key="${widgetKey}" data-nights="1" data-lang="tr"
     data-api="${apiBase}"></green-gold-widget>`;
 }

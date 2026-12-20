@@ -14,7 +14,7 @@ kapalı/açık olabilir (bkz. "show_estimated_impact" altında) — hiçbir hote
 ## Gömme (embed)
 
 ```html
-<script src="https://cdn.greengold.example/green-gold-widget.v1.js"></script>
+<script async src="https://cdn.greengold.example/green-gold-widget.v1.js"></script>
 <green-gold-widget
   data-key="<public_widget_key>"
   data-nights="3"
@@ -117,7 +117,7 @@ görüntülenme** üretir ve funnel/panel verisini bozar.
 Bunun yerine aynı sayfaya **tracker-only** bir element ekleyin:
 
 ```html
-<script src="https://cdn.greengold.example/green-gold-widget.v1.js"></script>
+<script async src="https://cdn.greengold.example/green-gold-widget.v1.js"></script>
 <green-gold-widget
   data-key="<public_widget_key>"
   data-api="https://api.greengold.example"
